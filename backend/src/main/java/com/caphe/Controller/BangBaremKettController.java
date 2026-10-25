@@ -1,0 +1,48 @@
+package com.caphe.controller;
+
+import com.caphe.dto.BangBaremKettRequest;
+import com.caphe.dto.BangBaremKettResponse;
+import com.caphe.service.BangBaremKettService;
+import jakarta.validation.Valid;
+import java.net.URI;
+import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/api/bang-barem-kett")
+@RequiredArgsConstructor
+public class BangBaremKettController {
+  private final BangBaremKettService service;
+
+  @PostMapping
+  public ResponseEntity<BangBaremKettResponse> create(
+      @Valid @RequestBody BangBaremKettRequest request) {
+    var response = service.create(request);
+    return ResponseEntity.created(URI.create("/api/bang-barem-kett/" + response.id()))
+        .body(response);
+  }
+
+  @PutMapping("/{id}")
+  public BangBaremKettResponse update(
+      @PathVariable Long id, @Valid @RequestBody BangBaremKettRequest request) {
+    return service.update(id, request);
+  }
+
+  @DeleteMapping("/{id}")
+  public ResponseEntity<Void> delete(@PathVariable Long id) {
+    service.delete(id);
+    return ResponseEntity.noContent().build();
+  }
+
+  @GetMapping("/{id}")
+  public BangBaremKettResponse getById(@PathVariable Long id) {
+    return service.getById(id);
+  }
+
+  @GetMapping
+  public List<BangBaremKettResponse> getAll() {
+    return service.getAll();
+  }
+}

@@ -1,0 +1,80 @@
+package com.caphe.service.impl;
+
+import com.caphe.dto.DaiLyKyGuiRequest;
+import com.caphe.dto.DaiLyKyGuiResponse;
+import com.caphe.entity.DaiLyKyGui;
+import com.caphe.exception.ResourceNotFoundException;
+import com.caphe.repository.DaiLyKyGuiRepository;
+import com.caphe.repository.NongHoRepository;
+import com.caphe.service.DaiLyKyGuiService;
+import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+
+@Service
+@RequiredArgsConstructor
+public class DaiLyKyGuiServiceImpl implements DaiLyKyGuiService {
+  private final DaiLyKyGuiRepository repository;
+  private final NongHoRepository nongHoRepository;
+
+  public DaiLyKyGuiResponse create(DaiLyKyGuiRequest request) {
+    DaiLyKyGui entity =
+        DaiLyKyGui.builder()
+            .tenDaiLy(request.tenDaiLy())
+            .soDienThoai(request.soDienThoai())
+            .tongTonKhoNguyenKg(request.tongTonKhoNguyenKg())
+            .trangThaiSo(request.trangThaiSo())
+            .nongHo(
+                nongHoRepository
+                    .findById(request.nongHoId())
+                    .orElseThrow(
+                        () -> new ResourceNotFoundException("NongHo", request.nongHoId())))
+            .build();
+    return toResponse(repository.save(entity));
+  }
+
+  public DaiLyKyGuiResponse update(Long id, DaiLyKyGuiRequest request) {
+    DaiLyKyGui entity = findEntity(id);
+    apply(entity, request);
+    return toResponse(repository.save(entity));
+  }
+
+  public void delete(Long id) {
+    repository.delete(findEntity(id));
+  }
+
+  public DaiLyKyGuiResponse getById(Long id) {
+    return toResponse(findEntity(id));
+  }
+
+  public List<DaiLyKyGuiResponse> getAll() {
+    return repository.findAll().stream().map(this::toResponse).toList();
+  }
+
+  private DaiLyKyGui findEntity(Long id) {
+    return repository
+        .findById(id)
+        .orElseThrow(() -> new ResourceNotFoundException("DaiLyKyGui", id));
+  }
+
+  private void apply(DaiLyKyGui entity, DaiLyKyGuiRequest request) {
+    entity.setTenDaiLy(request.tenDaiLy());
+    entity.setSoDienThoai(request.soDienThoai());
+    entity.setTongTonKhoNguyenKg(request.tongTonKhoNguyenKg());
+    entity.setTrangThaiSo(request.trangThaiSo());
+    entity.setNongHo(
+        nongHoRepository
+            .findById(request.nongHoId())
+            .orElseThrow(() -> new ResourceNotFoundException("NongHo", request.nongHoId())));
+  }
+
+  private DaiLyKyGuiResponse toResponse(DaiLyKyGui entity) {
+    return new DaiLyKyGuiResponse(
+        entity.getId(),
+        entity.getTenDaiLy(),
+        entity.getSoDienThoai(),
+        entity.getTongTonKhoNguyenKg(),
+        entity.getTrangThaiSo(),
+        entity.getNongHo() == null ? null : entity.getNongHo().getId());
+  }
+}
