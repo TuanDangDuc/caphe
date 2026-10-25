@@ -1,0 +1,30 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://103.47.225.125:9093/cf_db
+    username: postgres
+    password: 1234
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+        type:
+          json_format_mapper: jackson
+    database: postgresql
+    database-platform: org.hibernate.dialect.PostgreSQLDialect
+  data:
+    redis:
+      host: 103.47.225.125
+      port: 3366
+  mail:
+    host: mail.newbiemt.id.vn
+    port: 587
+    username: sync-space-noreply@newbiemt.id.vn
+    password: Tu0937990843@
+  servlet:
+    multipart:
+      max-file-size: 10000000MB
+      max-request-size: 10000000MB
