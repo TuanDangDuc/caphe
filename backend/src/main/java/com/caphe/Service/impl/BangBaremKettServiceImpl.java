@@ -1,5 +1,5 @@
 package com.caphe.service.impl;
-
+import java.util.UUID;
 import com.caphe.dto.BangBaremKettRequest;
 import com.caphe.dto.BangBaremKettResponse;
 import com.caphe.entity.BangBaremKett;
@@ -25,17 +25,17 @@ public class BangBaremKettServiceImpl implements BangBaremKettService {
     return toResponse(repository.save(entity));
   }
 
-  public BangBaremKettResponse update(Long id, BangBaremKettRequest request) {
+  public BangBaremKettResponse update(UUID id, BangBaremKettRequest request) {
     BangBaremKett entity = findEntity(id);
     apply(entity, request);
     return toResponse(repository.save(entity));
   }
 
-  public void delete(Long id) {
+  public void delete(UUID id) {
     repository.delete(findEntity(id));
   }
 
-  public BangBaremKettResponse getById(Long id) {
+  public BangBaremKettResponse getById(UUID id) {
     return toResponse(findEntity(id));
   }
 
@@ -43,7 +43,7 @@ public class BangBaremKettServiceImpl implements BangBaremKettService {
     return repository.findAll().stream().map(this::toResponse).toList();
   }
 
-  private BangBaremKett findEntity(Long id) {
+  private BangBaremKett findEntity(UUID id) {
     return repository
         .findById(id)
         .orElseThrow(() -> new ResourceNotFoundException("BangBaremKett", id));

@@ -1,10 +1,10 @@
 package com.caphe.dto;
-
+import java.util.UUID;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
 public record PhieuChotGiaResponse(
-    Long id,
+    UUID id,
     BigDecimal khoiLuongChotKg,
     BigDecimal donGiaDaiLyChot,
     BigDecimal tongTienBan,
@@ -12,6 +12,6 @@ public record PhieuChotGiaResponse(
     BigDecimal tienLaiPhatSinh,
     BigDecimal tienThucLinh,
     LocalDate ngayChot,
-    Long daiLyId,
-    Long muaVuId
+    UUID daiLyId,
+    UUID muaVuId
 ) {}

@@ -1,5 +1,5 @@
 package com.caphe.service.impl;
-
+import java.util.UUID;
 import com.caphe.dto.PhieuCanTruDotapRequest;
 import com.caphe.dto.PhieuCanTruDotapResponse;
 import com.caphe.entity.PhieuCanTruDotap;
@@ -52,17 +52,17 @@ public class PhieuCanTruDotapServiceImpl implements PhieuCanTruDotapService {
     return toResponse(repository.save(entity));
   }
 
-  public PhieuCanTruDotapResponse update(Long id, PhieuCanTruDotapRequest request) {
+  public PhieuCanTruDotapResponse update(UUID id, PhieuCanTruDotapRequest request) {
     PhieuCanTruDotap entity = findEntity(id);
     apply(entity, request);
     return toResponse(repository.save(entity));
   }
 
-  public void delete(Long id) {
+  public void delete(UUID id) {
     repository.delete(findEntity(id));
   }
 
-  public PhieuCanTruDotapResponse getById(Long id) {
+  public PhieuCanTruDotapResponse getById(UUID id) {
     return toResponse(findEntity(id));
   }
 
@@ -70,7 +70,7 @@ public class PhieuCanTruDotapServiceImpl implements PhieuCanTruDotapService {
     return repository.findAll().stream().map(this::toResponse).toList();
   }
 
-  private PhieuCanTruDotap findEntity(Long id) {
+  private PhieuCanTruDotap findEntity(UUID id) {
     return repository
         .findById(id)
         .orElseThrow(() -> new ResourceNotFoundException("PhieuCanTruDotap", id));

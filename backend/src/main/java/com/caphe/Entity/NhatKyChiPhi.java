@@ -1,5 +1,5 @@
 package com.caphe.entity;
-
+import java.util.UUID;
 import com.caphe.entity.MuaVu;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
@@ -19,9 +19,9 @@ import java.time.LocalDate;
 public class NhatKyChiPhi {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @GeneratedValue(strategy = GenerationType.UUID)
     @Column(name = "NhatKyID")
-    private Long id;
+    private UUID id;
 
     @ManyToOne
     @JoinColumn(name = "MuaVuID", nullable = false)

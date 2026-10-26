@@ -1,5 +1,5 @@
 package com.caphe.dto;
-
+import java.util.UUID;
 import java.lang.Integer;
 import java.lang.String;
 import java.math.BigDecimal;
@@ -15,5 +15,5 @@ public record MuaVuRequest(
     BigDecimal loiNhuanRong,
     String trangThai,
     @NotNull
-    Long nongHoId
+    UUID nongHoId
 ) {}

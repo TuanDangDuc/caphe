@@ -1,5 +1,5 @@
 package com.caphe.dto;
-
+import java.util.UUID;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import jakarta.validation.constraints.NotNull;
@@ -13,7 +13,7 @@ public record PhieuChotGiaRequest(
     BigDecimal tienThucLinh,
     LocalDate ngayChot,
     @NotNull
-    Long daiLyId,
+    UUID daiLyId,
     @NotNull
-    Long muaVuId
+    UUID muaVuId
 ) {}

@@ -1,11 +1,11 @@
 package com.caphe.dto;
-
+import java.util.UUID;
 import java.lang.Integer;
 import java.lang.String;
 import java.math.BigDecimal;
 
 public record MuaVuResponse(
-    Long id,
+    UUID id,
     String tenMuaVu,
     Integer namCanhTac,
     BigDecimal tongCaTuoiKg,
@@ -14,5 +14,5 @@ public record MuaVuResponse(
     BigDecimal giaVonHoaVon,
     BigDecimal loiNhuanRong,
     String trangThai,
-    Long nongHoId
+    UUID nongHoId
 ) {}

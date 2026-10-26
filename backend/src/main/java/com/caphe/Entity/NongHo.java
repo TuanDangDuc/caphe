@@ -1,5 +1,5 @@
 package com.caphe.entity;
-
+import java.util.UUID;
 import com.caphe.entity.DaiLyKyGui;
 import com.caphe.entity.MuaVu;
 import jakarta.persistence.*;
@@ -19,9 +19,9 @@ import java.util.List;
 public class NongHo {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @GeneratedValue(strategy = GenerationType.UUID)
     @Column(name = "NongHoID")
-    private Long id;
+    private UUID id;
 
     private String hoTen;
     private String soDienThoai;

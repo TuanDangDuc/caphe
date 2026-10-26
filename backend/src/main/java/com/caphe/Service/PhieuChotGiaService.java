@@ -1,5 +1,5 @@
 package com.caphe.service;
-
+import java.util.UUID;
 import com.caphe.dto.PhieuChotGiaRequest;
 import com.caphe.dto.PhieuChotGiaResponse;
 import java.util.List;
@@ -7,11 +7,11 @@ import java.util.List;
 public interface PhieuChotGiaService {
   PhieuChotGiaResponse create(PhieuChotGiaRequest request);
 
-  PhieuChotGiaResponse update(Long id, PhieuChotGiaRequest request);
+  PhieuChotGiaResponse update(UUID id, PhieuChotGiaRequest request);
 
-  void delete(Long id);
+  void delete(UUID id);
 
-  PhieuChotGiaResponse getById(Long id);
+  PhieuChotGiaResponse getById(UUID id);
 
   List<PhieuChotGiaResponse> getAll();
 }

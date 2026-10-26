@@ -1,5 +1,5 @@
 package com.caphe.controller;
-
+import java.util.UUID;
 import com.caphe.dto.NhatKyChiPhiRequest;
 import com.caphe.dto.NhatKyChiPhiResponse;
 import com.caphe.service.NhatKyChiPhiService;
@@ -26,18 +26,18 @@ public class NhatKyChiPhiController {
 
   @PutMapping("/{id}")
   public NhatKyChiPhiResponse update(
-      @PathVariable Long id, @Valid @RequestBody NhatKyChiPhiRequest request) {
+      @PathVariable UUID id, @Valid @RequestBody NhatKyChiPhiRequest request) {
     return service.update(id, request);
   }
 
   @DeleteMapping("/{id}")
-  public ResponseEntity<Void> delete(@PathVariable Long id) {
+  public ResponseEntity<Void> delete(@PathVariable UUID id) {
     service.delete(id);
     return ResponseEntity.noContent().build();
   }
 
   @GetMapping("/{id}")
-  public NhatKyChiPhiResponse getById(@PathVariable Long id) {
+  public NhatKyChiPhiResponse getById(@PathVariable UUID id) {
     return service.getById(id);
   }
 

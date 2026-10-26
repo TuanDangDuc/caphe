@@ -1,9 +1,15 @@
 spring:
   datasource:
-    url: jdbc:postgresql://103.47.225.125:9093/cf_db
-    username: postgres
-    password: 1234
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
     driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: ${DB_POOL_MAX:10}
+      minimum-idle: ${DB_POOL_MIN:5}
+      idle-timeout: ${DB_IDLE_TIMEOUT:30000}
+      connection-timeout: ${DB_CONNECTION_TIMEOUT:20000}
+      max-lifetime: ${DB_MAX_LIFETIME:1800000}
   jpa:
     hibernate:
       ddl-auto: update
@@ -17,14 +23,21 @@ spring:
     database-platform: org.hibernate.dialect.PostgreSQLDialect
   data:
     redis:
-      host: 103.47.225.125
-      port: 3366
+      host: ${REDIS_HOST}
+      port: ${REDIS_PORT:6379}
   mail:
-    host: mail.newbiemt.id.vn
-    port: 587
-    username: sync-space-noreply@newbiemt.id.vn
-    password: Tu0937990843@
+    host: ${MAIL_HOST}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME}
+    password: ${MAIL_PASSWORD}
   servlet:
     multipart:
       max-file-size: 10000000MB
       max-request-size: 10000000MB
+
+server:
+  servlet:
+    encoding:
+      charset: UTF-8
+      enabled: true
+      force: true

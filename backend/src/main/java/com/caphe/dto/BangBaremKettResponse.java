@@ -1,9 +1,9 @@
 package com.caphe.dto;
-
+import java.util.UUID;
 import java.math.BigDecimal;
 
 public record BangBaremKettResponse(
-    Long id,
+    UUID id,
     BigDecimal doAmNguyen,
     BigDecimal phanLeThapPhan,
     BigDecimal tyLeTruPhanTram

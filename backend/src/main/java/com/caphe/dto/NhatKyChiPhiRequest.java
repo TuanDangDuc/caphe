@@ -1,5 +1,5 @@
 package com.caphe.dto;
-
+import java.util.UUID;
 import java.lang.String;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -12,5 +12,5 @@ public record NhatKyChiPhiRequest(
     LocalDate ngayGhiNhan,
     String ghiChu,
     @NotNull
-    Long muaVuId
+    UUID muaVuId
 ) {}

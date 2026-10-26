@@ -1,5 +1,5 @@
 package com.caphe.entity;
-
+import java.util.UUID;
 import com.caphe.entity.BangBaremKett;
 import com.caphe.entity.DaiLyKyGui;
 import com.caphe.entity.KhoanUngTruoc;
@@ -25,9 +25,9 @@ import java.util.List;
 public class MuaVu {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @GeneratedValue(strategy = GenerationType.UUID)
     @Column(name = "MuaVuID")
-    private Long id;
+    private UUID id;
 
     @ManyToOne
     @JoinColumn(name = "NongHoID", nullable = false)

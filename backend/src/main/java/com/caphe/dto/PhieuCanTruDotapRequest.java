@@ -1,5 +1,5 @@
 package com.caphe.dto;
-
+import java.util.UUID;
 import java.lang.String;
 import java.math.BigDecimal;
 import jakarta.validation.constraints.NotNull;
@@ -20,7 +20,7 @@ public record PhieuCanTruDotapRequest(
     BigDecimal thanhTien,
     String loaiXuLy,
     @NotNull
-    Long muaVuId,
+    UUID muaVuId,
     @NotNull
-    Long daiLyId
+    UUID daiLyId
 ) {}

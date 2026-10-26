@@ -1,5 +1,5 @@
 package com.caphe.dto;
-
+import java.util.UUID;
 import java.lang.Boolean;
 import java.lang.String;
 import java.math.BigDecimal;
@@ -14,5 +14,5 @@ public record KhoanUngTruocRequest(
     BigDecimal duNoConLai,
     Boolean daTatToan,
     @NotNull
-    Long daiLyId
+    UUID daiLyId
 ) {}

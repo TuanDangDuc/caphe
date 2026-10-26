@@ -1,5 +1,5 @@
 package com.caphe.controller;
-
+import java.util.UUID;
 import com.caphe.dto.DaiLyKyGuiRequest;
 import com.caphe.dto.DaiLyKyGuiResponse;
 import com.caphe.service.DaiLyKyGuiService;
@@ -24,18 +24,18 @@ public class DaiLyKyGuiController {
 
   @PutMapping("/{id}")
   public DaiLyKyGuiResponse update(
-      @PathVariable Long id, @Valid @RequestBody DaiLyKyGuiRequest request) {
+      @PathVariable UUID id, @Valid @RequestBody DaiLyKyGuiRequest request) {
     return service.update(id, request);
   }
 
   @DeleteMapping("/{id}")
-  public ResponseEntity<Void> delete(@PathVariable Long id) {
+  public ResponseEntity<Void> delete(@PathVariable UUID id) {
     service.delete(id);
     return ResponseEntity.noContent().build();
   }
 
   @GetMapping("/{id}")
-  public DaiLyKyGuiResponse getById(@PathVariable Long id) {
+  public DaiLyKyGuiResponse getById(@PathVariable UUID id) {
     return service.getById(id);
   }
 

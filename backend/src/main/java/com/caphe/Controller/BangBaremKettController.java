@@ -1,5 +1,5 @@
 package com.caphe.controller;
-
+import java.util.UUID;
 import com.caphe.dto.BangBaremKettRequest;
 import com.caphe.dto.BangBaremKettResponse;
 import com.caphe.service.BangBaremKettService;
@@ -26,18 +26,18 @@ public class BangBaremKettController {
 
   @PutMapping("/{id}")
   public BangBaremKettResponse update(
-      @PathVariable Long id, @Valid @RequestBody BangBaremKettRequest request) {
+      @PathVariable UUID id, @Valid @RequestBody BangBaremKettRequest request) {
     return service.update(id, request);
   }
 
   @DeleteMapping("/{id}")
-  public ResponseEntity<Void> delete(@PathVariable Long id) {
+  public ResponseEntity<Void> delete(@PathVariable UUID id) {
     service.delete(id);
     return ResponseEntity.noContent().build();
   }
 
   @GetMapping("/{id}")
-  public BangBaremKettResponse getById(@PathVariable Long id) {
+  public BangBaremKettResponse getById(@PathVariable UUID id) {
     return service.getById(id);
   }
 

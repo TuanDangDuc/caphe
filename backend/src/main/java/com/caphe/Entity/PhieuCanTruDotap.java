@@ -1,5 +1,5 @@
 package com.caphe.entity;
-
+import java.util.UUID;
 import com.caphe.entity.DaiLyKyGui;
 import com.caphe.entity.MuaVu;
 import jakarta.persistence.*;
@@ -19,9 +19,9 @@ import java.math.BigDecimal;
 public class PhieuCanTruDotap {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @GeneratedValue(strategy = GenerationType.UUID)
     @Column(name = "PhieuCanID")
-    private Long id;
+    private UUID id;
 
     @ManyToOne
     @JoinColumn(name = "MuaVuID", nullable = false)

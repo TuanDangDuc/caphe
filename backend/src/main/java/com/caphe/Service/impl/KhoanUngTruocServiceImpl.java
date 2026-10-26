@@ -1,5 +1,5 @@
 package com.caphe.service.impl;
-
+import java.util.UUID;
 import com.caphe.dto.KhoanUngTruocRequest;
 import com.caphe.dto.KhoanUngTruocResponse;
 import com.caphe.entity.KhoanUngTruoc;
@@ -37,17 +37,17 @@ public class KhoanUngTruocServiceImpl implements KhoanUngTruocService {
     return toResponse(repository.save(entity));
   }
 
-  public KhoanUngTruocResponse update(Long id, KhoanUngTruocRequest request) {
+  public KhoanUngTruocResponse update(UUID id, KhoanUngTruocRequest request) {
     KhoanUngTruoc entity = findEntity(id);
     apply(entity, request);
     return toResponse(repository.save(entity));
   }
 
-  public void delete(Long id) {
+  public void delete(UUID id) {
     repository.delete(findEntity(id));
   }
 
-  public KhoanUngTruocResponse getById(Long id) {
+  public KhoanUngTruocResponse getById(UUID id) {
     return toResponse(findEntity(id));
   }
 
@@ -55,7 +55,7 @@ public class KhoanUngTruocServiceImpl implements KhoanUngTruocService {
     return repository.findAll().stream().map(this::toResponse).toList();
   }
 
-  private KhoanUngTruoc findEntity(Long id) {
+  private KhoanUngTruoc findEntity(UUID id) {
     return repository
         .findById(id)
         .orElseThrow(() -> new ResourceNotFoundException("KhoanUngTruoc", id));

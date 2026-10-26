@@ -1,5 +1,5 @@
 package com.caphe.service;
-
+import java.util.UUID;
 import com.caphe.dto.NhatKyChiPhiRequest;
 import com.caphe.dto.NhatKyChiPhiResponse;
 import java.util.List;
@@ -7,11 +7,11 @@ import java.util.List;
 public interface NhatKyChiPhiService {
   NhatKyChiPhiResponse create(NhatKyChiPhiRequest request);
 
-  NhatKyChiPhiResponse update(Long id, NhatKyChiPhiRequest request);
+  NhatKyChiPhiResponse update(UUID id, NhatKyChiPhiRequest request);
 
-  void delete(Long id);
+  void delete(UUID id);
 
-  NhatKyChiPhiResponse getById(Long id);
+  NhatKyChiPhiResponse getById(UUID id);
 
   List<NhatKyChiPhiResponse> getAll();
 }

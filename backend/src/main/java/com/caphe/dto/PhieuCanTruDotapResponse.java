@@ -1,10 +1,10 @@
 package com.caphe.dto;
-
+import java.util.UUID;
 import java.lang.String;
 import java.math.BigDecimal;
 
 public record PhieuCanTruDotapResponse(
-    Long id,
+    UUID id,
     BigDecimal tongSoCanKg,
     BigDecimal coTruBi,
     BigDecimal soLuongBao,
@@ -19,6 +19,6 @@ public record PhieuCanTruDotapResponse(
     BigDecimal donGiaGiaoDich,
     BigDecimal thanhTien,
     String loaiXuLy,
-    Long muaVuId,
-    Long daiLyId
+    UUID muaVuId,
+    UUID daiLyId
 ) {}
