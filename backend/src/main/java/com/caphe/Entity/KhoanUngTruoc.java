@@ -1,7 +1,8 @@
 package com.caphe.entity;
 import java.util.UUID;
 import com.caphe.entity.MuaVu;
-import com.caphe.entity.DaiLyKyGui;
+import com.caphe.entity.SoDaiLyKyGui;
+import com.fasterxml.jackson.annotation.JsonBackReference;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -24,9 +25,9 @@ public class KhoanUngTruoc {
     @Column(name = "UngTruocID")
     private UUID id;
 
-    @ManyToOne
-    @JoinColumn(name = "DaiLyID", nullable = false)
-    private DaiLyKyGui daiLy;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JsonBackReference
+    private SoDaiLyKyGui daiLy;
 
     private String loaiUng;
     private BigDecimal soTienGoc;

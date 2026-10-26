@@ -32,7 +32,7 @@ public class KhoanUngTruocServiceImpl implements KhoanUngTruocService {
                     .orElseThrow(
                         () ->
                             new ResourceNotFoundException(
-                                "DaiLyKyGui", request.daiLyId())))
+                                "SoDaiLyKyGui", request.daiLyId())))
             .build();
     return toResponse(repository.save(entity));
   }
@@ -71,7 +71,7 @@ public class KhoanUngTruocServiceImpl implements KhoanUngTruocService {
     entity.setDaiLy(
         daiLyRepository
             .findById(request.daiLyId())
-            .orElseThrow(() -> new ResourceNotFoundException("DaiLyKyGui", request.daiLyId())));
+            .orElseThrow(() -> new ResourceNotFoundException("SoDaiLyKyGui", request.daiLyId())));
   }
 
   private KhoanUngTruocResponse toResponse(KhoanUngTruoc entity) {

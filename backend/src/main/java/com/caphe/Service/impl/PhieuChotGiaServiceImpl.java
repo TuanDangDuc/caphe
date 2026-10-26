@@ -35,7 +35,7 @@ public class PhieuChotGiaServiceImpl implements PhieuChotGiaService {
                     .orElseThrow(
                         () ->
                             new ResourceNotFoundException(
-                                "DaiLyKyGui", request.daiLyId())))
+                                "SoDaiLyKyGui", request.daiLyId())))
             .muaVu(
                 muaVuRepository
                     .findById(request.muaVuId())
@@ -80,7 +80,7 @@ public class PhieuChotGiaServiceImpl implements PhieuChotGiaService {
     entity.setDaiLy(
         daiLyRepository
             .findById(request.daiLyId())
-            .orElseThrow(() -> new ResourceNotFoundException("DaiLyKyGui", request.daiLyId())));
+            .orElseThrow(() -> new ResourceNotFoundException("SoDaiLyKyGui", request.daiLyId())));
     entity.setMuaVu(
         muaVuRepository
             .findById(request.muaVuId())
