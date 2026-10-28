@@ -25,6 +25,7 @@ public class NongHo {
     private UUID id;
 
     private String hoTen;
+    @Column(unique = true, nullable = false)
     private String soDienThoai;
     private String khuVuc;
 
