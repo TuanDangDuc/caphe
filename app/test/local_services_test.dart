@@ -1,0 +1,184 @@
+import 'package:caphe_app/services/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  group('KettBaremCacheService', () {
+    test('caches 101 Kett II points (15.0 to 25.0) and looks up in 0ms',
+        () async {
+      final store = MemoryLocalStore();
+      final cache = KettBaremCacheService(store: store);
+
+      expect(cache.getAllEntries().length, 101);
+      expect(cache.lookupDeductionPercent(15.0), 0.00);
+      expect(cache.lookupDeductionPercent(16.0), 1.13);
+      expect(cache.lookupDeductionPercent(18.5), 4.41);
+      expect(cache.lookupDeductionPercent(25.0), 19.47);
+      expect(cache.lookupDeductionPercent(25.1), isNull);
+
+      await cache.initialize();
+      final raw = await store.readJsonList(KettBaremCacheService.storageKey);
+      expect(raw, isNotNull);
+      expect(raw!.length, 101);
+    });
+  });
+
+  group('WeighingCalculatorService (UC4)', () {
+    test('calculates net weight, Kett II, impurity > 1%, and friendliness override',
+        () {
+      final calculator = WeighingCalculatorService();
+
+      // 1000kg gross, 10 bags * 0.5kg = 5kg tare -> 995kg net
+      // Moisture 18.0% -> Kett II deduction 3.67%
+      // Impurity 2.5% -> exceeds 1.0% by 1.5%
+      // Standard total deduction % = 3.67% + 1.5% = 5.17% -> 51.4415 kg
+      // Override moisture to 17.5% (2.96%) and impurity to 1.0% (0%) -> 29.452 kg
+      final result = calculator.calculateWeighing(
+        tongSoCanKg: 1000,
+        coTruBi: true,
+        soLuongBao: 10,
+        trongLuongVoBao: 0.5,
+        doAmDoDuoc: 18.0,
+        doTapDoDuoc: 2.5,
+        overrideMoisture: 17.5,
+        overrideImpurity: 1.0,
+        donGiaGiaoDich: 120000,
+      );
+
+      expect(result.khoiLuongTinhKg, 995.0);
+      expect(result.tyLeTruAmChuanPhanTram, 3.67);
+      expect(result.tyLeTruTapChuanPhanTram, 1.5);
+      expect(result.soKyTruChuanBao, closeTo(51.4415, 0.001));
+      expect(result.coDuDiTruChuan, isTrue);
+      expect(result.soKyTruThucTe, closeTo(29.452, 0.001));
+      expect(result.soKyLoiThemNhoThanQuenKg, closeTo(21.9895, 0.001));
+      expect(result.khoiLuongThucNhanKg, closeTo(965.548, 0.001));
+    });
+
+    test('optimizes drying blend to reduce progressive Kett II penalty', () {
+      final calculator = WeighingCalculatorService();
+      final blend = calculator.optimizeDryingBlend(
+        lotAWeightKg: 500,
+        lotAMoisture: 14.0, // 0% deduction
+        lotBWeightKg: 500,
+        lotBMoisture: 22.0, // 11.13% deduction on 500kg = 55.65kg
+      );
+
+      // Blended: 1000kg at 18.0% -> 3.67% on 1000kg = 36.70kg
+      expect(blend.blendedMoisture, 18.0);
+      expect(blend.separateDeductionKg, closeTo(55.65, 0.01));
+      expect(blend.blendedDeductionKg, closeTo(36.70, 0.01));
+      expect(blend.savedWeightKg, closeTo(18.95, 0.01));
+    });
+  });
+
+  group('PricingSimulationService (UC2, UC3)', () {
+    test('simulates price closure with 0% and monthly interest loans in RAM',
+        () {
+      const pricing = PricingSimulationService();
+      final loans = [
+        AdvanceLoanRecord(
+          id: 'loan-1',
+          daiLyId: 'dl-1',
+          loaiUng: 'Tiền mặt',
+          soTienGoc: 10000000,
+          laiSuatThoaThuan: 1.5, // 1.5% / tháng
+          ngayUng: DateTime(2025, 9, 1),
+          duNoConLai: 10000000,
+        ),
+        AdvanceLoanRecord(
+          id: 'loan-2',
+          daiLyId: 'dl-1',
+          loaiUng: 'Phân bón (mối quen 0%)',
+          soTienGoc: 5000000,
+          laiSuatThoaThuan: 0.0,
+          ngayUng: DateTime(2025, 9, 1),
+          duNoConLai: 5000000,
+        ),
+      ];
+
+      // 60 days = 2 months -> interest on loan-1 = 10,000,000 * 1.5% * 2 = 300,000
+      final sim = pricing.simulatePriceClosure(
+        khoiLuongTonHienTaiKg: 1000,
+        khoiLuongChotKg: 500,
+        donGiaDaiLyChot: 110000,
+        loans: loans,
+        ngayChot: DateTime(2025, 10, 31),
+      );
+
+      expect(sim.tongTienBan, 55000000);
+      expect(sim.tienGocCanTru, 15000000);
+      expect(sim.tienLaiPhatSinh, closeTo(300000, 1));
+      expect(sim.tienThucLinh, closeTo(39700000, 1));
+      expect(sim.khoiLuongTonConLaiKg, 500);
+
+      final breakEven = pricing.calculateDynamicBreakEvenPrice(
+        baseBreakEvenPricePerKg: 40000,
+        consignedWeightKg: 1000,
+        loans: loans,
+        monthsAhead: 2,
+        asOfDate: DateTime(2025, 10, 31),
+      );
+      expect(breakEven.monthlyInterestBurnAmount, 150000);
+      expect(breakEven.monthlyBreakEvenIncreasePerKg, 150);
+    });
+  });
+
+  group('ExpenseOfflineQueueService (UC1 Offline Queue)', () {
+    test('enqueues offline expenses and syncs when online', () async {
+      final queue = ExpenseOfflineQueueService();
+      await queue.enqueue(
+        ExpenseRecordDraft(
+          muaVuId: 'mv-2025',
+          giaiDoanSinhTruong: FarmingStage.bonPhanDot2.label,
+          hangMucChiPhi: 'Phân NPK',
+          soTien: 4500000,
+          ngayGhiNhan: DateTime(2025, 10, 18),
+        ),
+      );
+
+      expect((await queue.getUnsyncedItems()).length, 1);
+
+      final summary = await queue.syncPending(
+        uploader: (payload) async => 'server-id-001',
+      );
+      expect(summary.syncedCount, 1);
+      expect(summary.remainingPendingCount, 0);
+    });
+  });
+
+  group('FarmingCycleAndSettlementService (UC1, UC5, UC6, Market Alert)', () {
+    test('calculates shrinkage, season settlement, and price alert', () {
+      const service = FarmingCycleAndSettlementService();
+
+      final shrinkage = service.analyzeShrinkage(
+        freshWeightKg: 4400,
+        greenBeanWeightKg: 1000,
+        previousYearK: 4.6,
+      );
+      expect(shrinkage.conversionRatioK, closeTo(4.4, 0.001));
+      expect(shrinkage.deltaK, closeTo(-0.2, 0.001));
+
+      final settlement = service.calculateSeasonSettlement(
+        expenseAmounts: [20000000, 15000000],
+        accruedLoanInterest: 1000000,
+        totalGreenBeanKg: 1000,
+        realizedRevenue: 80000000,
+        unsoldInventoryKg: 200,
+        localReferencePricePerKg: 115000,
+      );
+      expect(settlement.totalAllInCost, 36000000);
+      expect(settlement.breakEvenPricePerKg, 36000);
+      expect(settlement.unsoldInventoryValuation, 23000000);
+      expect(settlement.estimatedTotalNetProfit, 67000000);
+
+      final alert = service.evaluatePriceAlert(
+        regionName: 'Đắk Lắk',
+        currentPricePerKg: 122000,
+        targetAlertPricePerKg: 120000,
+      );
+      expect(alert.shouldTriggerAlert, isTrue);
+      expect(alert.surplusPerKg, 2000);
+    });
+  });
+}
+
