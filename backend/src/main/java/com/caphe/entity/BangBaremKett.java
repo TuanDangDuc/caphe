@@ -1,5 +1,5 @@
 package com.caphe.entity;
-
+import java.util.UUID;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -17,9 +17,9 @@ import java.math.BigDecimal;
 public class BangBaremKett {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @GeneratedValue(strategy = GenerationType.UUID)
     @Column(name = "BaremID")
-    private Long id;
+    private UUID id;
 
     private BigDecimal doAmNguyen;
     private BigDecimal phanLeThapPhan;

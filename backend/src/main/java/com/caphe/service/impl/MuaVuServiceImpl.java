@@ -1,5 +1,5 @@
 package com.caphe.service.impl;
-
+import java.util.UUID;
 import com.caphe.dto.MuaVuRequest;
 import com.caphe.dto.MuaVuResponse;
 import com.caphe.entity.MuaVu;
@@ -37,17 +37,17 @@ public class MuaVuServiceImpl implements MuaVuService {
     return toResponse(repository.save(entity));
   }
 
-  public MuaVuResponse update(Long id, MuaVuRequest request) {
+  public MuaVuResponse update(UUID id, MuaVuRequest request) {
     MuaVu entity = findEntity(id);
     apply(entity, request);
     return toResponse(repository.save(entity));
   }
 
-  public void delete(Long id) {
+  public void delete(UUID id) {
     repository.delete(findEntity(id));
   }
 
-  public MuaVuResponse getById(Long id) {
+  public MuaVuResponse getById(UUID id) {
     return toResponse(findEntity(id));
   }
 
@@ -55,7 +55,7 @@ public class MuaVuServiceImpl implements MuaVuService {
     return repository.findAll().stream().map(this::toResponse).toList();
   }
 
-  private MuaVu findEntity(Long id) {
+  private MuaVu findEntity(UUID id) {
     return repository.findById(id).orElseThrow(() -> new ResourceNotFoundException("MuaVu", id));
   }
 

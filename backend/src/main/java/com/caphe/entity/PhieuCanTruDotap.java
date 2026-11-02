@@ -1,7 +1,8 @@
 package com.caphe.entity;
-
-import com.caphe.entity.DaiLyKyGui;
+import java.util.UUID;
+import com.caphe.entity.SoDaiLyKyGui;
 import com.caphe.entity.MuaVu;
+import com.fasterxml.jackson.annotation.JsonBackReference;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -19,17 +20,17 @@ import java.math.BigDecimal;
 public class PhieuCanTruDotap {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @GeneratedValue(strategy = GenerationType.UUID)
     @Column(name = "PhieuCanID")
-    private Long id;
+    private UUID id;
 
-    @ManyToOne
-    @JoinColumn(name = "MuaVuID", nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JsonBackReference
     private MuaVu muaVu;
 
-    @ManyToOne
-    @JoinColumn(name = "DaiLyID", nullable = false)
-    private DaiLyKyGui daiLy;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JsonBackReference
+    private SoDaiLyKyGui daiLy;
 
     private BigDecimal tongSoCanKg;
     private BigDecimal coTruBi;

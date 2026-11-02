@@ -28,3 +28,18 @@ spring:
     multipart:
       max-file-size: 10000000MB
       max-request-size: 10000000MB
+
+jwt:
+  secret: QSQY6PK8ezwiwyFMt2bSXJYqCQoR1IDykRmYeWXgFPc=
+  expiration-ms: 0
+
+auth:
+  sms:
+    provider-url: http://rest.esms.vn/MainService.svc/json/SendMultipleMessage_V4_post_json/
+    api-key: 044C647C5502C55FF247560570E720
+    secret-key: 73D0E8B5A0F0B79AB38326BD0B86B9
+    template: "${SMS_PROVIDER_TEMPLATE:%s la ma xac minh dang ky cua ban}"
+    sms-type: 2
+    brandname: Baotrixemay
+    is-unicode: 0
+    sandbox: 0

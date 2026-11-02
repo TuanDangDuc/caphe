@@ -1,5 +1,5 @@
 package com.caphe.controller;
-
+import java.util.UUID;
 import com.caphe.dto.MuaVuRequest;
 import com.caphe.dto.MuaVuResponse;
 import com.caphe.service.MuaVuService;
@@ -23,18 +23,18 @@ public class MuaVuController {
   }
 
   @PutMapping("/{id}")
-  public MuaVuResponse update(@PathVariable Long id, @Valid @RequestBody MuaVuRequest request) {
+  public MuaVuResponse update(@PathVariable UUID id, @Valid @RequestBody MuaVuRequest request) {
     return service.update(id, request);
   }
 
   @DeleteMapping("/{id}")
-  public ResponseEntity<Void> delete(@PathVariable Long id) {
+  public ResponseEntity<Void> delete(@PathVariable UUID id) {
     service.delete(id);
     return ResponseEntity.noContent().build();
   }
 
   @GetMapping("/{id}")
-  public MuaVuResponse getById(@PathVariable Long id) {
+  public MuaVuResponse getById(@PathVariable UUID id) {
     return service.getById(id);
   }
 

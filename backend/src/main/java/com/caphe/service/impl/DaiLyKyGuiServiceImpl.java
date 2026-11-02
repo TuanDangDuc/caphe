@@ -1,8 +1,8 @@
 package com.caphe.service.impl;
-
+import java.util.UUID;
 import com.caphe.dto.DaiLyKyGuiRequest;
 import com.caphe.dto.DaiLyKyGuiResponse;
-import com.caphe.entity.DaiLyKyGui;
+import com.caphe.entity.SoDaiLyKyGui;
 import com.caphe.exception.ResourceNotFoundException;
 import com.caphe.repository.DaiLyKyGuiRepository;
 import com.caphe.repository.NongHoRepository;
@@ -18,8 +18,8 @@ public class DaiLyKyGuiServiceImpl implements DaiLyKyGuiService {
   private final NongHoRepository nongHoRepository;
 
   public DaiLyKyGuiResponse create(DaiLyKyGuiRequest request) {
-    DaiLyKyGui entity =
-        DaiLyKyGui.builder()
+    SoDaiLyKyGui entity =
+        SoDaiLyKyGui.builder()
             .tenDaiLy(request.tenDaiLy())
             .soDienThoai(request.soDienThoai())
             .tongTonKhoNguyenKg(request.tongTonKhoNguyenKg())
@@ -33,17 +33,17 @@ public class DaiLyKyGuiServiceImpl implements DaiLyKyGuiService {
     return toResponse(repository.save(entity));
   }
 
-  public DaiLyKyGuiResponse update(Long id, DaiLyKyGuiRequest request) {
-    DaiLyKyGui entity = findEntity(id);
+  public DaiLyKyGuiResponse update(UUID id, DaiLyKyGuiRequest request) {
+    SoDaiLyKyGui entity = findEntity(id);
     apply(entity, request);
     return toResponse(repository.save(entity));
   }
 
-  public void delete(Long id) {
+  public void delete(UUID id) {
     repository.delete(findEntity(id));
   }
 
-  public DaiLyKyGuiResponse getById(Long id) {
+  public DaiLyKyGuiResponse getById(UUID id) {
     return toResponse(findEntity(id));
   }
 
@@ -51,13 +51,13 @@ public class DaiLyKyGuiServiceImpl implements DaiLyKyGuiService {
     return repository.findAll().stream().map(this::toResponse).toList();
   }
 
-  private DaiLyKyGui findEntity(Long id) {
+  private SoDaiLyKyGui findEntity(UUID id) {
     return repository
         .findById(id)
-        .orElseThrow(() -> new ResourceNotFoundException("DaiLyKyGui", id));
+        .orElseThrow(() -> new ResourceNotFoundException("SoDaiLyKyGui", id));
   }
 
-  private void apply(DaiLyKyGui entity, DaiLyKyGuiRequest request) {
+  private void apply(SoDaiLyKyGui entity, DaiLyKyGuiRequest request) {
     entity.setTenDaiLy(request.tenDaiLy());
     entity.setSoDienThoai(request.soDienThoai());
     entity.setTongTonKhoNguyenKg(request.tongTonKhoNguyenKg());
@@ -68,7 +68,7 @@ public class DaiLyKyGuiServiceImpl implements DaiLyKyGuiService {
             .orElseThrow(() -> new ResourceNotFoundException("NongHo", request.nongHoId())));
   }
 
-  private DaiLyKyGuiResponse toResponse(DaiLyKyGui entity) {
+  private DaiLyKyGuiResponse toResponse(SoDaiLyKyGui entity) {
     return new DaiLyKyGuiResponse(
         entity.getId(),
         entity.getTenDaiLy(),

@@ -1,5 +1,5 @@
 package com.caphe.service;
-
+import java.util.UUID;
 import com.caphe.dto.KhoanUngTruocRequest;
 import com.caphe.dto.KhoanUngTruocResponse;
 import java.util.List;
@@ -7,11 +7,11 @@ import java.util.List;
 public interface KhoanUngTruocService {
   KhoanUngTruocResponse create(KhoanUngTruocRequest request);
 
-  KhoanUngTruocResponse update(Long id, KhoanUngTruocRequest request);
+  KhoanUngTruocResponse update(UUID id, KhoanUngTruocRequest request);
 
-  void delete(Long id);
+  void delete(UUID id);
 
-  KhoanUngTruocResponse getById(Long id);
+  KhoanUngTruocResponse getById(UUID id);
 
   List<KhoanUngTruocResponse> getAll();
 }

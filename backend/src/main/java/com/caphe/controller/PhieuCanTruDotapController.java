@@ -1,5 +1,5 @@
 package com.caphe.controller;
-
+import java.util.UUID;
 import com.caphe.dto.PhieuCanTruDotapRequest;
 import com.caphe.dto.PhieuCanTruDotapResponse;
 import com.caphe.service.PhieuCanTruDotapService;
@@ -26,18 +26,18 @@ public class PhieuCanTruDotapController {
 
   @PutMapping("/{id}")
   public PhieuCanTruDotapResponse update(
-      @PathVariable Long id, @Valid @RequestBody PhieuCanTruDotapRequest request) {
+      @PathVariable UUID id, @Valid @RequestBody PhieuCanTruDotapRequest request) {
     return service.update(id, request);
   }
 
   @DeleteMapping("/{id}")
-  public ResponseEntity<Void> delete(@PathVariable Long id) {
+  public ResponseEntity<Void> delete(@PathVariable UUID id) {
     service.delete(id);
     return ResponseEntity.noContent().build();
   }
 
   @GetMapping("/{id}")
-  public PhieuCanTruDotapResponse getById(@PathVariable Long id) {
+  public PhieuCanTruDotapResponse getById(@PathVariable UUID id) {
     return service.getById(id);
   }
 

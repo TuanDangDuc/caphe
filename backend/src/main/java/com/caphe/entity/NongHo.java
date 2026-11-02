@@ -1,7 +1,8 @@
 package com.caphe.entity;
-
-import com.caphe.entity.DaiLyKyGui;
+import java.util.UUID;
+import com.caphe.entity.SoDaiLyKyGui;
 import com.caphe.entity.MuaVu;
+import com.fasterxml.jackson.annotation.JsonManagedReference;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -19,17 +20,28 @@ import java.util.List;
 public class NongHo {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @GeneratedValue(strategy = GenerationType.UUID)
     @Column(name = "NongHoID")
-    private Long id;
+    private UUID id;
 
     private String hoTen;
+    @Column(unique = true, nullable = false)
     private String soDienThoai;
     private String khuVuc;
 
-    @OneToMany(mappedBy = "nongHo")
-    private List<DaiLyKyGui> daiLys;
+    @OneToMany(
+            mappedBy = "nongHo",
+            cascade = CascadeType.ALL,
+            orphanRemoval = true
+    )
+    @JsonManagedReference
+    private List<SoDaiLyKyGui> daiLys;
 
-    @OneToMany(mappedBy = "nongHo")
+    @OneToMany(
+            mappedBy = "nongHo",
+            cascade = CascadeType.ALL,
+            orphanRemoval = true
+    )
+    @JsonManagedReference
     private List<MuaVu> muaVus;
 }

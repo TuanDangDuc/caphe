@@ -1,5 +1,5 @@
 package com.caphe.controller;
-
+import java.util.UUID;
 import com.caphe.dto.KhoanUngTruocRequest;
 import com.caphe.dto.KhoanUngTruocResponse;
 import com.caphe.service.KhoanUngTruocService;
@@ -26,18 +26,18 @@ public class KhoanUngTruocController {
 
   @PutMapping("/{id}")
   public KhoanUngTruocResponse update(
-      @PathVariable Long id, @Valid @RequestBody KhoanUngTruocRequest request) {
+      @PathVariable UUID id, @Valid @RequestBody KhoanUngTruocRequest request) {
     return service.update(id, request);
   }
 
   @DeleteMapping("/{id}")
-  public ResponseEntity<Void> delete(@PathVariable Long id) {
+  public ResponseEntity<Void> delete(@PathVariable UUID id) {
     service.delete(id);
     return ResponseEntity.noContent().build();
   }
 
   @GetMapping("/{id}")
-  public KhoanUngTruocResponse getById(@PathVariable Long id) {
+  public KhoanUngTruocResponse getById(@PathVariable UUID id) {
     return service.getById(id);
   }
 

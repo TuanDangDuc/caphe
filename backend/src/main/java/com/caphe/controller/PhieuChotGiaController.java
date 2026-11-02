@@ -1,5 +1,5 @@
 package com.caphe.controller;
-
+import java.util.UUID;
 import com.caphe.dto.PhieuChotGiaRequest;
 import com.caphe.dto.PhieuChotGiaResponse;
 import com.caphe.service.PhieuChotGiaService;
@@ -26,18 +26,18 @@ public class PhieuChotGiaController {
 
   @PutMapping("/{id}")
   public PhieuChotGiaResponse update(
-      @PathVariable Long id, @Valid @RequestBody PhieuChotGiaRequest request) {
+      @PathVariable UUID id, @Valid @RequestBody PhieuChotGiaRequest request) {
     return service.update(id, request);
   }
 
   @DeleteMapping("/{id}")
-  public ResponseEntity<Void> delete(@PathVariable Long id) {
+  public ResponseEntity<Void> delete(@PathVariable UUID id) {
     service.delete(id);
     return ResponseEntity.noContent().build();
   }
 
   @GetMapping("/{id}")
-  public PhieuChotGiaResponse getById(@PathVariable Long id) {
+  public PhieuChotGiaResponse getById(@PathVariable UUID id) {
     return service.getById(id);
   }
 

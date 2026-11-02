@@ -1,12 +1,14 @@
 package com.caphe.entity;
-
+import java.util.UUID;
 import com.caphe.entity.BangBaremKett;
-import com.caphe.entity.DaiLyKyGui;
+import com.caphe.entity.SoDaiLyKyGui;
 import com.caphe.entity.KhoanUngTruoc;
 import com.caphe.entity.NhatKyChiPhi;
 import com.caphe.entity.NongHo;
 import com.caphe.entity.PhieuCanTruDotap;
 import com.caphe.entity.PhieuChotGia;
+import com.fasterxml.jackson.annotation.JsonBackReference;
+import com.fasterxml.jackson.annotation.JsonManagedReference;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -25,12 +27,12 @@ import java.util.List;
 public class MuaVu {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @GeneratedValue(strategy = GenerationType.UUID)
     @Column(name = "MuaVuID")
-    private Long id;
+    private UUID id;
 
-    @ManyToOne
-    @JoinColumn(name = "NongHoID", nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JsonBackReference
     private NongHo nongHo;
 
     private String tenMuaVu;
@@ -42,15 +44,28 @@ public class MuaVu {
     private BigDecimal loiNhuanRong;
     private String trangThai;
 
-    @OneToMany(mappedBy = "muaVu")
+    @OneToMany(
+            mappedBy = "muaVu",
+            cascade = CascadeType.ALL,
+            orphanRemoval = true
+    )
+    @JsonManagedReference
     private List<PhieuCanTruDotap> phieuCanTrus;
 
-    @OneToMany(mappedBy = "muaVu")
+    @OneToMany(
+            mappedBy = "muaVu",
+            cascade = CascadeType.ALL,
+            orphanRemoval = true
+    )
+    @JsonManagedReference
     private List<PhieuChotGia> phieuChotGias;
 
-
-
-    @OneToMany(mappedBy = "muaVu")
+    @OneToMany(
+            mappedBy = "muaVu",
+            cascade = CascadeType.ALL,
+            orphanRemoval = true
+    )
+    @JsonManagedReference
     private List<NhatKyChiPhi> nhatKyChiPhis;
 
 }
