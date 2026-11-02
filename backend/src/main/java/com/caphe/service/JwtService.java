@@ -27,7 +27,8 @@ public class JwtService {
 
     public String generateToken(NongHo nongHo) {
         Date now = new Date();
-        return Jwts.builder().subject(nongHo.getSoDienThoai())
+        String subject = nongHo.getSoDienThoai() != null ? nongHo.getSoDienThoai() : nongHo.getEmail();
+        return Jwts.builder().subject(subject)
             .claim("nongHoId", nongHo.getId().toString())
             .issuedAt(now).expiration(new Date(now.getTime() + expirationMs))
             .signWith(key).compact();

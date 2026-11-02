@@ -8,4 +8,5 @@ import java.util.Optional;
 @Repository
 public interface NongHoRepository extends JpaRepository<NongHo, UUID> {
     Optional<NongHo> findBySoDienThoai(String soDienThoai);
+    Optional<NongHo> findByEmailIgnoreCase(String email);
 }

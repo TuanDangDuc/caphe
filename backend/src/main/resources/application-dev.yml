@@ -22,8 +22,20 @@ spring:
   mail:
     host: mail.newbiemt.id.vn
     port: 587
-    username: sync-space-noreply@newbiemt.id.vn
-    password: Tu0937990843@
+    username: socaphe.noreply@newbiemt.id.vn
+    password: 123456Aa
+    protocol: smtp
+    properties:
+      mail:
+        smtp:
+          auth: false
+          starttls:
+            enable: true
+            required: true
+          ssl:
+            trust: mail.newbiemt.id.vn
+            checkserveridentity: false
+
   servlet:
     multipart:
       max-file-size: 10000000MB

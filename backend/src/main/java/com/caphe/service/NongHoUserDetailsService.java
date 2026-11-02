@@ -14,9 +14,10 @@ public class NongHoUserDetailsService implements UserDetailsService {
     private final NongHoRepository nongHoRepository;
 
     @Override
-    public UserDetails loadUserByUsername(String phoneNumber) throws UsernameNotFoundException {
-        nongHoRepository.findBySoDienThoai(phoneNumber)
+    public UserDetails loadUserByUsername(String identifier) throws UsernameNotFoundException {
+        nongHoRepository.findBySoDienThoai(identifier)
+            .or(() -> nongHoRepository.findByEmailIgnoreCase(identifier))
             .orElseThrow(() -> new UsernameNotFoundException("Không tìm thấy nông hộ"));
-        return User.withUsername(phoneNumber).password("").authorities("ROLE_NONG_HO").build();
+        return User.withUsername(identifier).password("").authorities("ROLE_NONG_HO").build();
     }
 }

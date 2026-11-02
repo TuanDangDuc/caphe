@@ -23,10 +23,14 @@ public class OtpAuthService {
     private static final String OTP_PREFIX = "nongho:auth:otp:";
     private static final String SEND_PREFIX = "nongho:auth:send:";
     private static final String ATTEMPT_PREFIX = "nongho:auth:attempt:";
+    private static final String EMAIL_OTP_PREFIX = "nongho:auth:email-otp:";
+    private static final String EMAIL_SEND_PREFIX = "nongho:auth:email-send:";
+    private static final String EMAIL_ATTEMPT_PREFIX = "nongho:auth:email-attempt:";
     private final StringRedisTemplate redis;
     private final NongHoRepository nongHoRepository;
     private final JwtService jwtService;
     private final SmsGatewayService smsGatewayService;
+    private final EmailGatewayService emailGatewayService;
     private final SecureRandom random = new SecureRandom();
 
     @Value("${auth.otp.ttl-seconds:300}") private long otpTtl;
@@ -78,11 +82,64 @@ public class OtpAuthService {
         return new AuthResponse(jwtService.generateToken(nongHo), "Bearer", jwtService.getExpirationSeconds(), nongHo.getId());
     }
 
+    public OtpResponse sendEmailOtp(String rawEmail) {
+        String email = normalizeEmail(rawEmail);
+        String cooldownKey = EMAIL_SEND_PREFIX + email + ":cooldown";
+        if (Boolean.TRUE.equals(redis.hasKey(cooldownKey))) {
+            throw new AuthException(HttpStatus.TOO_MANY_REQUESTS, "Vui lòng đợi trước khi yêu cầu OTP mới");
+        }
+        String countKey = EMAIL_SEND_PREFIX + email + ":hour";
+        Long count = redis.opsForValue().increment(countKey);
+        if (count != null && count == 1) redis.expire(countKey, 1, TimeUnit.HOURS);
+        if (count != null && count > maxSends) {
+            throw new AuthException(HttpStatus.TOO_MANY_REQUESTS, "Đã vượt quá số lần gửi OTP trong giờ");
+        }
+        String otp = "%06d".formatted(random.nextInt(1_000_000));
+        redis.opsForValue().set(EMAIL_OTP_PREFIX + email, hash(otp), Duration.ofSeconds(otpTtl));
+        redis.opsForValue().set(cooldownKey, "1", Duration.ofSeconds(sendCooldown));
+        redis.delete(EMAIL_ATTEMPT_PREFIX + email);
+        try {
+            emailGatewayService.sendOtp(email, otp);
+        } catch (RuntimeException exception) {
+            redis.delete(EMAIL_OTP_PREFIX + email);
+            throw new AuthException(HttpStatus.SERVICE_UNAVAILABLE, exception.getMessage());
+        }
+        return new OtpResponse("OTP đã được gửi đến email", otpTtl);
+    }
+
+    public AuthResponse verifyEmailOtp(String rawEmail, String otp) {
+        String email = normalizeEmail(rawEmail);
+        String attemptsKey = EMAIL_ATTEMPT_PREFIX + email;
+        Long attempts = redis.opsForValue().increment(attemptsKey);
+        if (attempts != null && attempts == 1) redis.expire(attemptsKey, otpTtl, TimeUnit.SECONDS);
+        if (attempts != null && attempts > maxAttempts) {
+            throw new AuthException(HttpStatus.TOO_MANY_REQUESTS, "Đã vượt quá số lần xác nhận OTP");
+        }
+        String expected = redis.opsForValue().get(EMAIL_OTP_PREFIX + email);
+        if (expected == null || !MessageDigest.isEqual(
+            expected.getBytes(StandardCharsets.UTF_8), hash(otp).getBytes(StandardCharsets.UTF_8))) {
+            throw new AuthException(HttpStatus.UNAUTHORIZED, "OTP không hợp lệ hoặc đã hết hạn");
+        }
+        redis.delete(EMAIL_OTP_PREFIX + email);
+        redis.delete(attemptsKey);
+        NongHo nongHo = nongHoRepository.findByEmailIgnoreCase(email)
+            .orElseGet(() -> nongHoRepository.save(NongHo.builder().email(email).build()));
+        return new AuthResponse(jwtService.generateToken(nongHo), "Bearer", jwtService.getExpirationSeconds(), nongHo.getId());
+    }
+
     public static String normalize(String value) {
         String phone = value.replaceAll("[^0-9+]", "");
         if (phone.startsWith("0")) phone = "+84" + phone.substring(1);
         if (!phone.matches("^\\+[1-9][0-9]{7,14}$")) throw new AuthException(HttpStatus.BAD_REQUEST, "Số điện thoại không hợp lệ");
         return phone;
+    }
+
+    public static String normalizeEmail(String value) {
+        String email = value == null ? "" : value.trim().toLowerCase(java.util.Locale.ROOT);
+        if (!email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) {
+            throw new AuthException(HttpStatus.BAD_REQUEST, "Email không hợp lệ");
+        }
+        return email;
     }
 
     private String hash(String otp) {
