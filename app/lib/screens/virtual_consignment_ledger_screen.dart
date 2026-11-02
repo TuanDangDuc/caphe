@@ -205,7 +205,7 @@ class VirtualConsignmentLedgerScreen extends StatelessWidget {
                   width: 38,
                   height: 38,
                   decoration: BoxDecoration(
-                    color: forestLight.withValues(alpha: .25),
+                    color: forestLight.withOpacity(.25),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: const Icon(

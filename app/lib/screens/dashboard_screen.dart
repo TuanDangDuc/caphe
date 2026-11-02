@@ -30,45 +30,57 @@ class DashboardScreen extends StatelessWidget {
   final int monthlyMetricPage;
   final ValueChanged<int> onMonthlyMetricChanged;
   final VoidCallback onCreate;
-  final ValueChanged<int> onOpenPage;
+  final void Function(int pageIndex, [int? subTabIndex]) onOpenPage;
 
   @override
   Widget build(BuildContext context) {
-    final horizontalPadding = isWide ? 32.0 : 18.0;
+    final horizontalPadding = isWide ? 32.0 : 16.0;
+
+    final revenue = annualStats['Đã chốt giá'] ?? 0;
+    final expense = annualStats['Chi phí'] ?? 0;
+    final netProfit = revenue - expense;
+
     return ListView(
-      padding:
-          EdgeInsets.fromLTRB(horizontalPadding, 24, horizontalPadding, 30),
+      padding: EdgeInsets.fromLTRB(horizontalPadding, 20, horizontalPadding, 32),
       children: [
+        // 1. Header & Season Picker
         Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'TỔNG KẾT NĂM $selectedYear',
-                    style: const TextStyle(
-                      color: muted,
-                      fontSize: 9,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 1.1,
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: forest.withOpacity(0.08),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      'MÙA VỤ CANH TÁC $selectedYear–${selectedYear + 1}',
+                      style: const TextStyle(
+                        color: forest,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.5,
+                      ),
                     ),
                   ),
-                  const SizedBox(height: 7),
+                  const SizedBox(height: 8),
                   const Text(
-                    'Sổ ghi chép nông trại',
+                    'Sổ tay Nông Hộ Cà Phê',
                     style: TextStyle(
                       color: forest,
                       fontSize: 24,
                       fontWeight: FontWeight.w800,
-                      letterSpacing: -.5,
+                      letterSpacing: -0.5,
                     ),
                   ),
                   const SizedBox(height: 4),
                   const Text(
-                    'Theo dõi số liệu và hoạt động trong năm.',
-                    style: TextStyle(color: muted, fontSize: 12),
+                    'Quản lý sản lượng, chi phí phân thuốc & giao dịch đại lý',
+                    style: TextStyle(color: muted, fontSize: 13),
                   ),
                 ],
               ),
@@ -82,24 +94,24 @@ class DashboardScreen extends StatelessWidget {
               ),
               const SizedBox(width: 12),
               FilledButton.icon(
-                onPressed: onCreate,
-                icon: const Icon(Icons.add_rounded, size: 18),
-                label: const Text('Thêm mùa vụ'),
+                onPressed: () => onOpenPage(1, 1),
+                icon: const Icon(Icons.add_rounded, size: 20),
+                label: const Text(
+                  'Thêm mùa vụ',
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                ),
                 style: FilledButton.styleFrom(
                   backgroundColor: forest,
                   foregroundColor: surfaceLift,
-                  side: const BorderSide(color: graphite),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 13,
-                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                 ),
               ),
             ],
           ],
         ),
         if (!isWide) ...[
-          const SizedBox(height: 15),
+          const SizedBox(height: 14),
           Align(
             alignment: Alignment.centerLeft,
             child: CropYearPicker(
@@ -110,9 +122,27 @@ class DashboardScreen extends StatelessWidget {
             ),
           ),
         ],
+
+        const SizedBox(height: 20),
+
+        // 2. Hero Financial Metric Banners (To, rõ, dễ nhìn cho nông dân)
+        _HeroFinancialCards(
+          isWide: isWide,
+          annualStats: annualStats,
+          netProfit: netProfit,
+        ),
+
+        const SizedBox(height: 20),
+
+        // 3. Nút Thao Tác Nhanh (Bà con bấm 1 chạm để thực hiện ngay việc cần)
+        _QuickActionGrid(
+          isWide: isWide,
+          onOpenPage: onOpenPage,
+        ),
+
         const SizedBox(height: 22),
-        _MetricsGrid(isWide: isWide, annualStats: annualStats),
-        const SizedBox(height: 18),
+
+        // 4. Mùa vụ canh tác & Biểu đồ thống kê theo tháng
         if (isWide)
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -129,13 +159,17 @@ class DashboardScreen extends StatelessWidget {
               const SizedBox(width: 16),
               Expanded(
                 flex: 4,
-                child: _FeaturedSeasonCard(onTap: () => onOpenPage(1)),
+                child: _FeaturedSeasonCard(
+                  onTap: () => onOpenPage(1, 1),
+                ),
               ),
             ],
           )
         else ...[
-          const _FeaturedSeasonCard(),
-          const SizedBox(height: 14),
+          _FeaturedSeasonCard(
+            onTap: () => onOpenPage(1, 1),
+          ),
+          const SizedBox(height: 16),
           _MonthlyStatsCard(
             year: selectedYear,
             values: monthlyStats,
@@ -143,172 +177,163 @@ class DashboardScreen extends StatelessWidget {
             onMetricChanged: onMonthlyMetricChanged,
           ),
         ],
-        const SizedBox(height: 18),
+
+        const SizedBox(height: 22),
+
+        // 5. Nhật ký hoạt động gần đây
         _RecentActivity(onOpenPage: onOpenPage),
-        const SizedBox(height: 14),
-        if (!isWide) _QuickActions(onTap: onOpenPage),
       ],
     );
   }
 }
 
-class _MetricsGrid extends StatelessWidget {
-  const _MetricsGrid({
+/// 3 Thẻ tài chính trọng tâm: Doanh thu - Chi phí - Cà gửi kho
+class _HeroFinancialCards extends StatelessWidget {
+  const _HeroFinancialCards({
     required this.isWide,
     required this.annualStats,
+    required this.netProfit,
   });
 
   final bool isWide;
   final Map<String, double> annualStats;
+  final double netProfit;
 
   @override
   Widget build(BuildContext context) {
-    final metrics = [
-      _Metric(
-        'Sản lượng mùa vụ',
-        formatQuantity(annualStats['Sản lượng mùa vụ'] ?? 0),
-        'kg',
-        'Tổng mùa vụ trong năm',
-        Icons.spa_rounded,
-        forest,
-      ),
-      _Metric(
-        'Chi phí',
-        formatCurrency(annualStats['Chi phí'] ?? 0),
-        'đ',
-        'Tổng chi phí đã ghi',
-        Icons.account_balance_wallet_rounded,
-        irisGlow,
-      ),
-      _Metric(
-        'Khoản ứng',
-        formatCurrency(annualStats['Khoản ứng'] ?? 0),
-        'đ',
-        'Tổng khoản ứng đã ghi',
-        Icons.receipt_long_rounded,
-        gold,
-      ),
-      _Metric(
-        'Phiếu cân',
-        formatQuantity(annualStats['Phiếu cân'] ?? 0),
-        'kg',
-        'Khối lượng phiếu cân',
-        Icons.scale_rounded,
-        forestLight,
-      ),
-      _Metric(
-        'Đã chốt giá',
-        formatCurrency(annualStats['Đã chốt giá'] ?? 0),
-        'đ',
-        'Tổng giao dịch đã chốt',
-        Icons.show_chart_rounded,
-        irisGlow,
-      ),
-    ];
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      itemCount: metrics.length,
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: isWide ? 4 : 2,
-        crossAxisSpacing: 11,
-        mainAxisSpacing: 11,
-        mainAxisExtent: isWide ? 132 : 123,
-      ),
-      itemBuilder: (context, index) => _MetricCard(metric: metrics[index]),
-    );
-  }
-}
+    final revenue = annualStats['Đã chốt giá'] ?? 0;
+    final expense = annualStats['Chi phí'] ?? 0;
+    final ticketKg = annualStats['Phiếu cân'] ?? 0;
 
-class _Metric {
-  const _Metric(
-    this.label,
-    this.value,
-    this.unit,
-    this.note,
-    this.icon,
-    this.tone,
-  );
-
-  final String label;
-  final String value;
-  final String unit;
-  final String note;
-  final IconData icon;
-  final Color tone;
-}
-
-class _MetricCard extends StatelessWidget {
-  const _MetricCard({required this.metric});
-
-  final _Metric metric;
-
-  @override
-  Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: surfaceLift,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: graphite),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.03),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  metric.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: muted, fontSize: 10),
-                ),
-              ),
-              Container(
-                width: 30,
-                height: 30,
-                decoration: BoxDecoration(
-                  color: graphite,
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Icon(metric.icon, size: 16, color: metric.tone),
-              ),
-            ],
-          ),
-          const Spacer(),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: RichText(
-              text: TextSpan(
-                style: const TextStyle(
-                  color: ink,
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -.7,
-                ),
-                children: [
-                  TextSpan(text: metric.value),
-                  TextSpan(
-                    text: ' ${metric.unit}',
-                    style: const TextStyle(
-                      color: muted,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w500,
-                      letterSpacing: 0,
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                if (isWide) {
+                  return Row(
+                    children: [
+                      Expanded(
+                        child: _FinancialItem(
+                          title: 'Doanh thu đã bán',
+                          amount: '${formatCurrency(revenue)} đ',
+                          subtitle: 'Tiền đã chốt với đại lý',
+                          icon: Icons.payments_rounded,
+                          accentColor: forest,
+                        ),
+                      ),
+                      Container(width: 1, height: 65, color: graphite),
+                      Expanded(
+                        child: _FinancialItem(
+                          title: 'Tổng chi phí canh tác',
+                          amount: '${formatCurrency(expense)} đ',
+                          subtitle: 'Phân bón, nhân công, tưới tiêu',
+                          icon: Icons.account_balance_wallet_rounded,
+                          accentColor: irisGlow,
+                        ),
+                      ),
+                      Container(width: 1, height: 65, color: graphite),
+                      Expanded(
+                        child: _FinancialItem(
+                          title: 'Cà đã cân giao kho',
+                          amount: '${formatQuantity(ticketKg)} kg',
+                          subtitle: 'Khối lượng thực nhận sau trừ ẩm',
+                          icon: Icons.scale_rounded,
+                          accentColor: gold,
+                        ),
+                      ),
+                    ],
+                  );
+                }
+
+                return Column(
+                  children: [
+                    _FinancialItem(
+                      title: 'Doanh thu đã bán',
+                      amount: '${formatCurrency(revenue)} đ',
+                      subtitle: 'Tiền đã chốt với đại lý',
+                      icon: Icons.payments_rounded,
+                      accentColor: forest,
                     ),
-                  ),
-                ],
-              ),
+                    const Divider(color: graphite, height: 24),
+                    _FinancialItem(
+                      title: 'Tổng chi phí canh tác',
+                      amount: '${formatCurrency(expense)} đ',
+                      subtitle: 'Phân bón, nhân công, tưới tiêu',
+                      icon: Icons.account_balance_wallet_rounded,
+                      accentColor: irisGlow,
+                    ),
+                    const Divider(color: graphite, height: 24),
+                    _FinancialItem(
+                      title: 'Cà đã cân giao kho',
+                      amount: '${formatQuantity(ticketKg)} kg',
+                      subtitle: 'Khối lượng thực nhận sau trừ ẩm',
+                      icon: Icons.scale_rounded,
+                      accentColor: gold,
+                    ),
+                  ],
+                );
+              },
             ),
           ),
-          const SizedBox(height: 3),
-          Text(
-            metric.note,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: muted, fontSize: 9),
+
+          // Thanh hiển thị lợi nhuận ước tính (Doanh thu - Chi phí)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+            decoration: BoxDecoration(
+              color: netProfit >= 0
+                  ? forest.withOpacity(0.07)
+                  : statusRed.withOpacity(0.07),
+              borderRadius: const BorderRadius.only(
+                bottomLeft: Radius.circular(15),
+                bottomRight: Radius.circular(15),
+              ),
+              border: const Border(top: BorderSide(color: graphite)),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  netProfit >= 0
+                      ? Icons.trending_up_rounded
+                      : Icons.trending_down_rounded,
+                  color: netProfit >= 0 ? forest : statusRed,
+                  size: 22,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Lợi nhuận ước tính (Doanh thu − Chi phí):',
+                    style: TextStyle(
+                      color: netProfit >= 0 ? forest : statusRed,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                Text(
+                  '${netProfit >= 0 ? '+' : ''}${formatCurrency(netProfit)} đ',
+                  style: TextStyle(
+                    color: netProfit >= 0 ? forest : statusRed,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -316,6 +341,234 @@ class _MetricCard extends StatelessWidget {
   }
 }
 
+class _FinancialItem extends StatelessWidget {
+  const _FinancialItem({
+    required this.title,
+    required this.amount,
+    required this.subtitle,
+    required this.icon,
+    required this.accentColor,
+  });
+
+  final String title;
+  final String amount;
+  final String subtitle;
+  final IconData icon;
+  final Color accentColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: accentColor.withOpacity(0.12),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(icon, color: accentColor, size: 24),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    color: muted,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    amount,
+                    style: const TextStyle(
+                      color: ink,
+                      fontSize: 22,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.5,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: muted, fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 4 Nút thao tác nhanh lớn, trực quan, dễ bấm cho nông dân
+class _QuickActionGrid extends StatelessWidget {
+  const _QuickActionGrid({
+    required this.isWide,
+    required this.onOpenPage,
+  });
+
+  final bool isWide;
+  final void Function(int pageIndex, [int? subTabIndex]) onOpenPage;
+
+  @override
+  Widget build(BuildContext context) {
+    final actions = [
+      _ActionData(
+        title: '+ Ghi chi phí',
+        desc: 'Phân bón, nhân công, tưới',
+        icon: Icons.receipt_long_rounded,
+        color: forest,
+        bgColor: const Color(0xFFF2F7F2),
+        onTap: () => onOpenPage(1, 0),
+      ),
+      _ActionData(
+        title: '+ Cân cà phê',
+        desc: 'Cân giao kho & trừ độ ẩm',
+        icon: Icons.scale_rounded,
+        color: const Color(0xFFB87333), // Coffee bronze
+        bgColor: const Color(0xFFFAF5EE),
+        onTap: () => onOpenPage(2, 0),
+      ),
+      _ActionData(
+        title: '+ Chốt bán cà',
+        desc: 'Tính tiền theo barem Kett',
+        icon: Icons.calculate_rounded,
+        color: const Color(0xFF2E7D32),
+        bgColor: const Color(0xFFF1F8F1),
+        onTap: () => onOpenPage(2, 1),
+      ),
+      _ActionData(
+        title: 'Sổ ký gửi ảo',
+        desc: 'Tồn kho gửi đại lý & chốt thử',
+        icon: Icons.inventory_2_outlined,
+        color: irisGlow,
+        bgColor: const Color(0xFFF4F3FA),
+        onTap: () => onOpenPage(3, 0),
+      ),
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Thao tác thường dùng',
+          style: TextStyle(
+            color: ink,
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 10),
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: actions.length,
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: isWide ? 4 : 2,
+            crossAxisSpacing: 12,
+            mainAxisSpacing: 12,
+            mainAxisExtent: 82,
+          ),
+          itemBuilder: (context, index) {
+            final action = actions[index];
+            return Material(
+              color: action.bgColor,
+              borderRadius: BorderRadius.circular(12),
+              child: InkWell(
+                onTap: action.onTap,
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: action.color.withOpacity(0.25)),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: action.color.withOpacity(0.15),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(action.icon, color: action.color, size: 22),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              action.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: action.color,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              action.desc,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: muted,
+                                fontSize: 11,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
+
+class _ActionData {
+  const _ActionData({
+    required this.title,
+    required this.desc,
+    required this.icon,
+    required this.color,
+    required this.bgColor,
+    required this.onTap,
+  });
+
+  final String title;
+  final String desc;
+  final IconData icon;
+  final Color color;
+  final Color bgColor;
+  final VoidCallback onTap;
+}
+
+/// Thẻ tóm tắt vụ mùa đang canh tác
 class _FeaturedSeasonCard extends StatelessWidget {
   const _FeaturedSeasonCard({this.onTap});
 
@@ -337,72 +590,94 @@ class _FeaturedSeasonCard extends StatelessWidget {
             children: [
               const Expanded(
                 child: Text(
-                  'MÙA VỤ NỔI BẬT',
+                  'VỤ MÙA HIỆN TẠI',
                   style: TextStyle(
                     color: muted,
-                    fontSize: 9,
+                    fontSize: 12,
                     fontWeight: FontWeight.w700,
-                    letterSpacing: 1,
+                    letterSpacing: 0.8,
                   ),
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: surfaceLift,
+                  color: forest.withOpacity(0.1),
                   borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: graphite),
+                  border: Border.all(color: forest.withOpacity(0.3)),
                 ),
-                child: const Text(
-                  'ĐANG THU HOẠCH',
-                  style: TextStyle(
-                    color: statusGreen,
-                    fontSize: 8,
-                    fontWeight: FontWeight.w700,
-                  ),
+                child: const Row(
+                  children: [
+                    Icon(Icons.circle, size: 8, color: statusGreen),
+                    SizedBox(width: 5),
+                    Text(
+                      'ĐANG THU HOẠCH',
+                      style: TextStyle(
+                        color: forest,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 15),
+          const SizedBox(height: 12),
           const Text(
-            'Mùa thu hoạch 2025–2026',
+            'Mùa vụ thu hoạch 2025–2026',
             style: TextStyle(
               color: ink,
-              fontSize: 17,
+              fontSize: 18,
               fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(height: 4),
           const Text(
-            'Nguyễn Văn Minh  ·  Đắk Lắk',
-            style: TextStyle(color: muted, fontSize: 10),
+            'Vườn Robusta sẻ · Cư M\'gar, Đắk Lắk · Diện tích 2,5 ha',
+            style: TextStyle(color: muted, fontSize: 13),
           ),
-          const SizedBox(height: 17),
+          const SizedBox(height: 16),
           const Row(
             children: [
               Expanded(
-                child: _SeasonValue(label: 'CÀ NHÂN', value: '12.480 kg'),
+                child: _SeasonStat(
+                  label: 'CÀ TƯƠI ĐÃ HÁI',
+                  value: '12.480 kg',
+                  color: forest,
+                ),
               ),
               Expanded(
-                child: _SeasonValue(label: 'HẠO HỤT', value: '18,4%'),
+                child: _SeasonStat(
+                  label: 'CÀ NHÂN QUY ĐỔI',
+                  value: '2.780 kg',
+                  color: ink,
+                ),
               ),
               Expanded(
-                child: _SeasonValue(label: 'LỢI NHUẬN', value: '46,2 tr'),
+                child: _SeasonStat(
+                  label: 'TỶ LỆ HAO HỤT',
+                  value: '4,5 %',
+                  color: muted,
+                ),
               ),
             ],
           ),
           if (onTap != null) ...[
-            const SizedBox(height: 15),
+            const SizedBox(height: 14),
             Align(
               alignment: Alignment.centerRight,
-              child: TextButton(
+              child: TextButton.icon(
                 onPressed: onTap,
+                icon: const Icon(Icons.arrow_forward_rounded, size: 16),
+                label: const Text(
+                  'Xem chi tiết mùa vụ',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                ),
                 style: TextButton.styleFrom(
-                  foregroundColor: irisGlow,
+                  foregroundColor: forest,
                   padding: EdgeInsets.zero,
                 ),
-                child: const Text('Xem mùa vụ  →'),
               ),
             ),
           ],
@@ -412,11 +687,16 @@ class _FeaturedSeasonCard extends StatelessWidget {
   }
 }
 
-class _SeasonValue extends StatelessWidget {
-  const _SeasonValue({required this.label, required this.value});
+class _SeasonStat extends StatelessWidget {
+  const _SeasonStat({
+    required this.label,
+    required this.value,
+    required this.color,
+  });
 
   final String label;
   final String value;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
@@ -427,20 +707,21 @@ class _SeasonValue extends StatelessWidget {
           label,
           style: const TextStyle(
             color: muted,
-            fontSize: 8,
-            letterSpacing: .8,
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0.5,
           ),
         ),
-        const SizedBox(height: 5),
+        const SizedBox(height: 4),
         FittedBox(
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,
           child: Text(
             value,
-            style: const TextStyle(
-              color: ink,
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
+            style: TextStyle(
+              color: color,
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
             ),
           ),
         ),
@@ -449,6 +730,7 @@ class _SeasonValue extends StatelessWidget {
   }
 }
 
+/// Thống kê theo tháng với biểu đồ cột trực quan
 class _MonthlyStatsCard extends StatelessWidget {
   const _MonthlyStatsCard({
     required this.year,
@@ -464,22 +746,24 @@ class _MonthlyStatsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final metric = switch (selectedPage) {
-      2 => 'Chi phí',
-      4 => 'Khoản ứng',
-      5 => 'Phiếu cân',
-      6 => 'Chốt giá',
-      _ => 'Sản lượng mùa vụ',
+    final metricName = switch (selectedPage) {
+      2 => 'Chi phí canh tác',
+      4 => 'Tiền tạm ứng',
+      5 => 'Phiếu cân kho',
+      6 => 'Chốt giá bán',
+      _ => 'Chi phí canh tác',
     };
+
     final total = values.values.fold<double>(0, (sum, value) => sum + value);
     final totalLabel = selectedPage == 1 || selectedPage == 5
         ? '${formatQuantity(total)} kg'
         : '${formatCurrency(total)} đ';
+
     return Container(
-      padding: const EdgeInsets.fromLTRB(17, 16, 17, 13),
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
       decoration: BoxDecoration(
         color: surfaceLift,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: graphite),
       ),
       child: Column(
@@ -487,40 +771,58 @@ class _MonthlyStatsCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Expanded(
-                child: Text(
-                  'Thống kê theo tháng',
-                  style: TextStyle(
-                    color: ink,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                  ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Thống kê theo từng tháng',
+                      style: TextStyle(
+                        color: ink,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '$metricName năm $year · Tổng: $totalLabel',
+                      style: const TextStyle(color: muted, fontSize: 13),
+                    ),
+                  ],
                 ),
               ),
-              DropdownButton<int>(
-                value: selectedPage,
-                isDense: true,
-                underline: const SizedBox.shrink(),
-                items: const [
-                  DropdownMenuItem(value: 1, child: Text('Sản lượng')),
-                  DropdownMenuItem(value: 2, child: Text('Chi phí')),
-                  DropdownMenuItem(value: 4, child: Text('Khoản ứng')),
-                  DropdownMenuItem(value: 5, child: Text('Phiếu cân')),
-                  DropdownMenuItem(value: 6, child: Text('Chốt giá')),
-                ],
-                onChanged: (page) {
-                  if (page != null) onMetricChanged(page);
-                },
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+                decoration: BoxDecoration(
+                  color: canvas,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: graphite),
+                ),
+                child: DropdownButton<int>(
+                  value: selectedPage == 1 ? 2 : selectedPage,
+                  isDense: true,
+                  underline: const SizedBox.shrink(),
+                  style: const TextStyle(
+                    color: ink,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  items: const [
+                    DropdownMenuItem(value: 2, child: Text('Chi phí')),
+                    DropdownMenuItem(value: 5, child: Text('Phiếu cân (kg)')),
+                    DropdownMenuItem(value: 6, child: Text('Chốt bán (đ)')),
+                    DropdownMenuItem(value: 4, child: Text('Khoản ứng')),
+                  ],
+                  onChanged: (page) {
+                    if (page != null) onMetricChanged(page);
+                  },
+                ),
               ),
             ],
           ),
-          Text(
-            '$metric · vụ mùa $year–${year + 1} · Tổng $totalLabel',
-            style: const TextStyle(color: muted, fontSize: 10),
-          ),
-          const SizedBox(height: 17),
+          const SizedBox(height: 20),
           SizedBox(
-            height: 145,
+            height: 155,
             width: double.infinity,
             child: CustomPaint(
               painter: _MonthlyStatsPainter(values),
@@ -540,56 +842,51 @@ class _MonthlyStatsPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     const months = [
-      'T1',
-      'T2',
-      'T3',
-      'T4',
-      'T5',
-      'T6',
-      'T7',
-      'T8',
-      'T9',
-      'T10',
-      'T11',
-      'T12'
+      'T1', 'T2', 'T3', 'T4', 'T5', 'T6',
+      'T7', 'T8', 'T9', 'T10', 'T11', 'T12'
     ];
-    final maxValue = values.values
-        .fold<double>(0, (max, value) => value > max ? value : max);
-    final chartHeight = size.height - 22;
-    final labelStyle = TextStyle(
+    final maxValue = values.values.fold<double>(0, (max, value) => value > max ? value : max);
+    final chartHeight = size.height - 24;
+
+    const labelStyle = TextStyle(
       color: muted,
-      fontSize: 9,
-      fontFamily: ThemeData().textTheme.bodyMedium?.fontFamily,
+      fontSize: 11,
+      fontWeight: FontWeight.w600,
     );
+
     final gridPaint = Paint()
       ..color = graphite
       ..strokeWidth = 1;
+
     for (var row = 0; row < 4; row++) {
       final y = row * chartHeight / 3;
       canvas.drawLine(Offset(0, y), Offset(size.width, y), gridPaint);
     }
+
     final slotWidth = size.width / months.length;
     for (var index = 0; index < months.length; index++) {
-      final barWidth = slotWidth * .48;
+      final barWidth = slotWidth * 0.52;
       final left = index * slotWidth + (slotWidth - barWidth) / 2;
       final value = values[index + 1] ?? 0;
-      final barHeight =
-          maxValue == 0 ? 0.0 : value / maxValue * (chartHeight - 8);
+      final barHeight = maxValue == 0 ? 0.0 : value / maxValue * (chartHeight - 6);
+
       if (barHeight > 0) {
-        final bar = RRect.fromRectAndRadius(
+        final bar = RRect.fromRectAndCorners(
           Rect.fromLTWH(left, chartHeight - barHeight, barWidth, barHeight),
-          const Radius.circular(4),
+          topLeft: const Radius.circular(4),
+          topRight: const Radius.circular(4),
         );
-        canvas.drawRRect(bar, Paint()..color = irisGlow);
+        canvas.drawRRect(bar, Paint()..color = forest);
       }
+
       final text = TextPainter(
         text: TextSpan(text: months[index], style: labelStyle),
         textDirection: TextDirection.ltr,
       )..layout();
+
       text.paint(
         canvas,
-        Offset(
-            index * slotWidth + (slotWidth - text.width) / 2, size.height - 13),
+        Offset(index * slotWidth + (slotWidth - text.width) / 2, size.height - 15),
       );
     }
   }
@@ -599,15 +896,16 @@ class _MonthlyStatsPainter extends CustomPainter {
       oldDelegate.values != values;
 }
 
+/// Danh sách hoạt động gần đây (phiếu cân, chốt bán, ghi chi phí)
 class _RecentActivity extends StatelessWidget {
   const _RecentActivity({required this.onOpenPage});
 
-  final ValueChanged<int> onOpenPage;
+  final void Function(int pageIndex, [int? subTabIndex]) onOpenPage;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 15, 16, 7),
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 10),
       decoration: BoxDecoration(
         color: surfaceLift,
         borderRadius: BorderRadius.circular(16),
@@ -619,46 +917,55 @@ class _RecentActivity extends StatelessWidget {
             children: [
               const Expanded(
                 child: Text(
-                  'Hoạt động gần đây',
+                  'Hoạt động giao dịch gần đây',
                   style: TextStyle(
                     color: ink,
-                    fontSize: 13,
+                    fontSize: 16,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
               TextButton(
-                onPressed: () => onOpenPage(6),
+                onPressed: () => onOpenPage(2, 2),
                 child: const Text(
-                  'Xem tất cả',
-                  style: TextStyle(fontSize: 10),
+                  'Xem tất cả →',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: forest),
                 ),
               ),
             ],
           ),
+          const SizedBox(height: 4),
           _ActivityRow(
             icon: Icons.price_change_rounded,
-            title: 'Chốt giá 1.200 kg cà nhân',
-            subtitle: 'Đại lý Minh Phát · 09:32 hôm nay',
-            amount: '+42.160.000 đ',
+            title: 'Chốt giá 1.100 kg cà nhân',
+            subtitle: 'Đại lý Minh Phát · Đơn giá 38.500 đ/kg',
+            amount: '+42.350.000 đ',
             tone: forest,
-            onTap: () => onOpenPage(6),
+            onTap: () => onOpenPage(2, 2),
           ),
           _ActivityRow(
             icon: Icons.scale_rounded,
-            title: 'Phiếu cân #PC-0248',
-            subtitle: 'Cà nhân · 08:15 hôm nay',
+            title: 'Phiếu cân #pc-0248 (Cà nhân)',
+            subtitle: 'Cân thực nhận 1.240 kg · Độ ẩm 18,0%',
             amount: '1.240 kg',
-            tone: forestLight,
-            onTap: () => onOpenPage(5),
+            tone: gold,
+            onTap: () => onOpenPage(2, 0),
           ),
           _ActivityRow(
             icon: Icons.shopping_bag_outlined,
-            title: 'Đã ghi chi phí phân bón',
-            subtitle: '18 thg 10, 2025',
+            title: 'Ghi chi phí: Phân bón đợt 2',
+            subtitle: 'NPK + vi lượng nuôi trái · 18/10/2025',
             amount: '−8.500.000 đ',
             tone: irisGlow,
-            onTap: () => onOpenPage(2),
+            onTap: () => onOpenPage(1, 0),
+          ),
+          _ActivityRow(
+            icon: Icons.account_balance_wallet_outlined,
+            title: 'Khoản ứng: Đại lý Cường Thịnh',
+            subtitle: 'Tiền ứng mua phân bón đầu vụ · Lãi 0,8%/tháng',
+            amount: '15.000.000 đ',
+            tone: muted,
+            onTap: () => onOpenPage(3, 0),
             isLast: true,
           ),
         ],
@@ -690,24 +997,24 @@ class _ActivityRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 11),
+        padding: const EdgeInsets.symmetric(vertical: 12),
         decoration: BoxDecoration(
-          border:
-              isLast ? null : const Border(bottom: BorderSide(color: graphite)),
+          border: isLast ? null : const Border(bottom: BorderSide(color: graphite)),
         ),
         child: Row(
           children: [
             Container(
-              width: 34,
-              height: 34,
+              width: 40,
+              height: 40,
               decoration: BoxDecoration(
-                color: tone.withValues(alpha: .09),
-                borderRadius: BorderRadius.circular(6),
+                color: tone.withOpacity(0.12),
+                borderRadius: BorderRadius.circular(8),
               ),
-              child: Icon(icon, size: 16, color: tone),
+              child: Icon(icon, size: 20, color: tone),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -718,26 +1025,30 @@ class _ActivityRow extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       color: ink,
-                      fontSize: 10,
+                      fontSize: 14,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 3),
                   Text(
                     subtitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: muted, fontSize: 9),
+                    style: const TextStyle(color: muted, fontSize: 12),
                   ),
                 ],
               ),
             ),
-            const SizedBox(width: 7),
+            const SizedBox(width: 10),
             Text(
               amount,
               style: TextStyle(
-                color: amount.startsWith('−') ? muted : forest,
-                fontSize: 10,
+                color: amount.startsWith('+')
+                    ? forest
+                    : amount.startsWith('−')
+                        ? statusRed
+                        : ink,
+                fontSize: 14,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -747,73 +1058,3 @@ class _ActivityRow extends StatelessWidget {
     );
   }
 }
-
-class _QuickActions extends StatelessWidget {
-  const _QuickActions({required this.onTap});
-
-  final ValueChanged<int> onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: _QuickAction(
-            icon: Icons.receipt_long_rounded,
-            label: 'Ghi chi phí',
-            onTap: () => onTap(2),
-          ),
-        ),
-        const SizedBox(width: 9),
-        Expanded(
-          child: _QuickAction(
-            icon: Icons.storefront_rounded,
-            label: 'Đại lý',
-            onTap: () => onTap(3),
-          ),
-        ),
-        const SizedBox(width: 9),
-        Expanded(
-          child: _QuickAction(
-            icon: Icons.account_balance_wallet_rounded,
-            label: 'Khoản ứng',
-            onTap: () => onTap(4),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _QuickAction extends StatelessWidget {
-  const _QuickAction({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return OutlinedButton.icon(
-      onPressed: onTap,
-      icon: Icon(icon, size: 15),
-      label: Text(
-        label,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: const TextStyle(fontSize: 9),
-      ),
-      style: OutlinedButton.styleFrom(
-        foregroundColor: forest,
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 7),
-        side: const BorderSide(color: graphite),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-      ),
-    );
-  }
-}
-

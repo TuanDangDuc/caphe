@@ -17,25 +17,18 @@ class DesktopSidebar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final groups = <String, List<int>>{
-      'KHÔNG GIAN NÔNG TRẠI': [0],
-      'SẢN XUẤT': [1, 2],
-      'ĐỐI TÁC': [3, 4],
-      'GIAO DỊCH': [5, 6, 8, 9],
-      'THIẾT LẬP': [7],
-    };
     return Container(
-      width: 248,
+      width: 250,
       color: canvas,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Padding(
-            padding: EdgeInsets.fromLTRB(22, 25, 16, 30),
+            padding: EdgeInsets.fromLTRB(22, 25, 16, 24),
             child: Row(
               children: [
-                BrandMark(),
-                SizedBox(width: 11),
+                BrandMark(size: 42),
+                SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -44,20 +37,18 @@ class DesktopSidebar extends StatelessWidget {
                         'Cà Phê',
                         style: TextStyle(
                           color: ink,
-                          fontSize: 20,
+                          fontSize: 22,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
                       SizedBox(height: 2),
                       Text(
-                        'QUẢN LÝ NÔNG TRẠI',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                        'SỔ TAY NÔNG HỘ',
                         style: TextStyle(
                           color: muted,
-                          fontSize: 9,
-                          letterSpacing: 1.1,
-                          fontWeight: FontWeight.w600,
+                          fontSize: 10,
+                          letterSpacing: 1.2,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ],
@@ -66,30 +57,18 @@ class DesktopSidebar extends StatelessWidget {
               ],
             ),
           ),
+          const Divider(color: graphite, height: 1),
+          const SizedBox(height: 12),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.symmetric(horizontal: 12),
               children: [
-                for (final group in groups.entries) ...[
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(10, 13, 8, 7),
-                    child: Text(
-                      group.key,
-                      style: const TextStyle(
-                        color: muted,
-                        fontSize: 9,
-                        letterSpacing: 1,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
+                for (var index = 0; index < destinations.length; index++)
+                  _SidebarItem(
+                    destination: destinations[index],
+                    selected: selectedIndex == index,
+                    onTap: () => onSelect(index),
                   ),
-                  for (final index in group.value)
-                    _SidebarItem(
-                      destination: destinations[index],
-                      selected: selectedIndex == index,
-                      onTap: () => onSelect(index),
-                    ),
-                ],
               ],
             ),
           ),
@@ -110,7 +89,7 @@ class DesktopSidebar extends StatelessWidget {
                     'CF',
                     style: TextStyle(
                       color: irisGlow,
-                      fontSize: 10,
+                      fontSize: 11,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
@@ -121,25 +100,24 @@ class DesktopSidebar extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Nông trại của tôi',
+                        'Nông hộ Minh Phát',
                         style: TextStyle(
                           color: ink,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
-                      SizedBox(height: 3),
+                      SizedBox(height: 2),
                       Text(
-                        'Không gian làm việc',
+                        'Đắk Lắk · Niên vụ 2025',
                         style: TextStyle(
                           color: muted,
-                          fontSize: 10,
+                          fontSize: 11,
                         ),
                       ),
                     ],
                   ),
                 ),
-                Icon(Icons.more_horiz_rounded, color: muted, size: 19),
               ],
             ),
           ),
@@ -166,7 +144,7 @@ class _SidebarItem extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 3),
       child: Material(
         color:
-            selected ? forestLight.withValues(alpha: .45) : Colors.transparent,
+            selected ? forestLight.withOpacity(.45) : Colors.transparent,
         borderRadius: BorderRadius.circular(9),
         child: InkWell(
           borderRadius: BorderRadius.circular(9),

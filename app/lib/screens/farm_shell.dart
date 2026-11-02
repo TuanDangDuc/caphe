@@ -2,6 +2,12 @@ import 'package:flutter/material.dart';
 
 import '../data/demo_records.dart';
 import '../data/destinations.dart';
+import '../features/partner/data/partner_mock_repository.dart';
+import '../features/partner/partner.dart';
+import '../features/production/data/production_mock_repository.dart';
+import '../features/production/production.dart';
+import '../features/transaction/data/transaction_mock_repository.dart';
+import '../features/transaction/transaction.dart';
 import '../models/farm_record.dart';
 import '../models/price_closure.dart';
 import '../models/virtual_consignment.dart';
@@ -14,9 +20,6 @@ import '../widgets/mobile_navigation.dart';
 import '../widgets/top_bar.dart';
 import '../widgets/year_picker.dart';
 import 'dashboard_screen.dart';
-import 'record_screen.dart';
-import 'virtual_consignment_ledger_screen.dart';
-import 'weighing_and_settlement_screen.dart';
 
 class FarmShell extends StatefulWidget {
   const FarmShell({super.key});
@@ -27,12 +30,28 @@ class FarmShell extends StatefulWidget {
 
 class _FarmShellState extends State<FarmShell> {
   int selectedIndex = 0;
+  int? subTabIndex;
   int selectedYear = DateTime.now().year;
-  int monthlyMetricPage = 1;
+  int monthlyMetricPage = 2;
   String? activeConsignmentId;
   final searchController = TextEditingController();
   String searchText = '';
-  final virtualConsignments = <VirtualConsignment>[];
+  final virtualConsignments = <VirtualConsignment>[
+    const VirtualConsignment(
+      id: 'KG-081',
+      dealer: 'Đại lý Minh Phát',
+      cropYear: 2025,
+      weightKg: 4500,
+      note: 'Gửi cà nhân xô 15 độ ẩm',
+    ),
+    const VirtualConsignment(
+      id: 'KG-082',
+      dealer: 'Đại lý Cường Thịnh',
+      cropYear: 2025,
+      weightKg: 2800,
+      note: 'Gửi cà tươi chín 95%',
+    ),
+  ];
   final pageRecords = <int, List<FarmRecord>>{
     for (final entry in demoRecords.entries) entry.key: [...entry.value],
   };
@@ -90,9 +109,10 @@ class _FarmShellState extends State<FarmShell> {
     );
   }
 
-  void selectPage(int index) {
+  void selectPage(int index, {int? subTab}) {
     setState(() {
-      selectedIndex = index;
+      selectedIndex = index.clamp(0, destinations.length - 1);
+      subTabIndex = subTab;
       searchText = '';
       searchController.clear();
     });
@@ -172,7 +192,8 @@ class _FarmShellState extends State<FarmShell> {
   void openSettlementFor(VirtualConsignment consignment) {
     setState(() {
       activeConsignmentId = consignment.id;
-      selectedIndex = 8;
+      selectedIndex = 2;
+      subTabIndex = 1;
       searchText = '';
       searchController.clear();
     });
@@ -317,9 +338,9 @@ class _FarmShellState extends State<FarmShell> {
               child: BrandMark(size: 35),
             ),
             title: Text(
-              destinations[selectedIndex].title,
+              destinations[selectedIndex.clamp(0, destinations.length - 1)].title,
               style: const TextStyle(
-                fontSize: 17,
+                fontSize: 18,
                 fontWeight: FontWeight.w700,
                 color: forest,
               ),
@@ -338,74 +359,68 @@ class _FarmShellState extends State<FarmShell> {
             selectedIndex: selectedIndex,
             onSelect: selectPage,
           ),
-          floatingActionButton:
-              selectedIndex == 0 || selectedIndex == 8 || selectedIndex == 9
-                  ? null
-                  : FloatingActionButton(
-                      onPressed: showRecordForm,
-                      backgroundColor: forest,
-                      foregroundColor: surfaceLift,
-                      shape: const CircleBorder(
-                        side: BorderSide(color: graphite),
-                      ),
-                      child: const Icon(Icons.add_rounded),
-                    ),
+          floatingActionButton: null,
         );
       },
     );
   }
 
   Widget _buildPage({required bool isWide}) {
-    if (selectedIndex == 8) {
-      return WeighingAndSettlementScreen(
-        isWide: isWide,
-        consignments: virtualConsignments,
-        initialConsignmentId: activeConsignmentId,
-        advanceBalances: _advanceBalances,
-        onSaveConsignment: addVirtualConsignment,
-        onFinalize: finalizePrice,
-      );
+    switch (selectedIndex) {
+      case 0:
+        return DashboardScreen(
+          isWide: isWide,
+          selectedYear: selectedYear,
+          onYearChanged: (year) => setState(() => selectedYear = year),
+          availableYears: _availableYears,
+          onAddYear: addCropYear,
+          annualStats: _annualStats,
+          monthlyStats: _monthlyStats,
+          monthlyMetricPage: monthlyMetricPage,
+          onMonthlyMetricChanged: (page) =>
+              setState(() => monthlyMetricPage = page),
+          onCreate: () => selectPage(1, subTab: 1),
+          onOpenPage: (page, [subTab]) => selectPage(page, subTab: subTab),
+        );
+      case 1:
+        return ProductionHubScreen(
+          key: ValueKey('prod_${selectedYear}_$subTabIndex'),
+          isWide: isWide,
+          initialTab: subTabIndex ?? 0,
+        );
+      case 2:
+        return TransactionHubScreen(
+          key: ValueKey('trans_${selectedYear}_$subTabIndex'),
+          isWide: isWide,
+          initialTab: subTabIndex ?? 0,
+          consignments: virtualConsignments,
+          initialConsignmentId: activeConsignmentId,
+          advanceBalances: _advanceBalances,
+          onSaveConsignment: addVirtualConsignment,
+          onFinalize: finalizePrice,
+        );
+      case 3:
+        return PartnerHubScreen(
+          key: ValueKey('part_${selectedYear}_$subTabIndex'),
+          isWide: isWide,
+          initialTab: subTabIndex ?? 0,
+        );
+      default:
+        return DashboardScreen(
+          isWide: isWide,
+          selectedYear: selectedYear,
+          onYearChanged: (year) => setState(() => selectedYear = year),
+          availableYears: _availableYears,
+          onAddYear: addCropYear,
+          annualStats: _annualStats,
+          monthlyStats: _monthlyStats,
+          monthlyMetricPage: monthlyMetricPage,
+          onMonthlyMetricChanged: (page) =>
+              setState(() => monthlyMetricPage = page),
+          onCreate: () => selectPage(1, subTab: 1),
+          onOpenPage: (page, [subTab]) => selectPage(page, subTab: subTab),
+        );
     }
-    if (selectedIndex == 9) {
-      return VirtualConsignmentLedgerScreen(
-        isWide: isWide,
-        consignments: virtualConsignments,
-        searchController: searchController,
-        searchText: searchText,
-        onSearch: (value) => setState(() => searchText = value),
-        onOpenSettlement: openSettlementFor,
-        onOpenCalculator: () => selectPage(8),
-      );
-    }
-    if (selectedIndex == 0) {
-      return DashboardScreen(
-        isWide: isWide,
-        selectedYear: selectedYear,
-        onYearChanged: (year) => setState(() => selectedYear = year),
-        availableYears: _availableYears,
-        onAddYear: addCropYear,
-        annualStats: _annualStats,
-        monthlyStats: _monthlyStats,
-        monthlyMetricPage: monthlyMetricPage,
-        onMonthlyMetricChanged: (page) =>
-            setState(() => monthlyMetricPage = page),
-        onCreate: () {
-          selectPage(1);
-          WidgetsBinding.instance.addPostFrameCallback((_) => showRecordForm());
-        },
-        onOpenPage: selectPage,
-      );
-    }
-    return RecordScreen(
-      destination: destinations[selectedIndex],
-      isWide: isWide,
-      records: records,
-      searchController: searchController,
-      onSearch: (value) => setState(() => searchText = value),
-      onCreate: () => showRecordForm(),
-      onEdit: (record) => showRecordForm(record: record),
-      onDelete: confirmDeleteRecord,
-    );
   }
 
   Map<int, double> _annualTotal(int pageIndex) {
@@ -419,21 +434,42 @@ class _FarmShellState extends State<FarmShell> {
     return total;
   }
 
-  Map<String, double> get _annualStats => {
-        'Sản lượng mùa vụ': _annualTotal(1)[selectedYear] ?? 0,
-        'Chi phí': _annualTotal(2)[selectedYear] ?? 0,
-        'Khoản ứng': _annualTotal(4)[selectedYear] ?? 0,
-        'Phiếu cân': _annualTotal(5)[selectedYear] ?? 0,
-        'Đã chốt giá': _annualTotal(6)[selectedYear] ?? 0,
-      };
+  Map<String, double> get _annualStats {
+    final seasons = productionRepo.getSeasons();
+    final expenses = productionRepo.getExpenses();
+    final loans = partnerRepo.getLoans();
+    final tickets = transactionRepo.getTickets();
+    final settlements = transactionRepo.getSettlements();
+
+    final totalCrop = seasons.fold(0.0, (sum, s) => sum + (s.tongCaTuoiKg ?? 0));
+    final totalExpense = expenses.fold(0.0, (sum, e) => sum + e.soTien);
+    final totalLoan = loans.fold(0.0, (sum, l) => sum + l.soTienGoc);
+    final totalTicket = tickets.fold(0.0, (sum, t) => sum + t.khoiLuongThucNhanKg);
+    final totalSettled = settlements.fold(0.0, (sum, s) => sum + s.tongTienBan);
+
+    return {
+      'Sản lượng mùa vụ': totalCrop > 0 ? totalCrop : (_annualTotal(1)[selectedYear] ?? 0),
+      'Chi phí': totalExpense > 0 ? totalExpense : (_annualTotal(2)[selectedYear] ?? 0),
+      'Khoản ứng': totalLoan > 0 ? totalLoan : (_annualTotal(4)[selectedYear] ?? 0),
+      'Phiếu cân': totalTicket > 0 ? totalTicket : (_annualTotal(5)[selectedYear] ?? 0),
+      'Đã chốt giá': totalSettled > 0 ? totalSettled : (_annualTotal(6)[selectedYear] ?? 0),
+    };
+  }
 
   Map<String, double> get _advanceBalances {
     final balances = <String, double>{};
-    for (final record in pageRecords[4] ?? const <FarmRecord>[]) {
-      final dealer = record.subtitle.split('·').first.trim();
-      final value = record.statistic ?? 0;
-      if (dealer.isEmpty || value <= 0) continue;
-      balances.update(dealer, (sum) => sum + value, ifAbsent: () => value);
+    for (final loan in partnerRepo.getLoans()) {
+      if (!loan.daTatToan && loan.duNoConLai > 0) {
+        balances.update(loan.tenDaiLy, (sum) => sum + loan.duNoConLai, ifAbsent: () => loan.duNoConLai);
+      }
+    }
+    if (balances.isEmpty) {
+      for (final record in pageRecords[4] ?? const <FarmRecord>[]) {
+        final dealer = record.subtitle.split('·').first.trim();
+        final value = record.statistic ?? 0;
+        if (dealer.isEmpty || value <= 0) continue;
+        balances.update(dealer, (sum) => sum + value, ifAbsent: () => value);
+      }
     }
     return balances;
   }

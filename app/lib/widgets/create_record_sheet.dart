@@ -156,7 +156,7 @@ class _CreateRecordSheetState extends State<CreateRecordSheet> {
                 ),
                 const SizedBox(height: 11),
                 DropdownButtonFormField<int>(
-                  initialValue: selectedMonth,
+                  value: selectedMonth,
                   decoration:
                       const InputDecoration(labelText: 'Tháng ghi nhận'),
                   items: List.generate(

@@ -19,23 +19,32 @@ class TopBar extends StatelessWidget {
       child: Row(
         children: [
           const Text(
-            'Nông trại của tôi',
-            style: TextStyle(color: muted, fontSize: 12),
+            'Nông trại Cà Phê · Tây Nguyên',
+            style: TextStyle(
+              color: forest,
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+            ),
           ),
           const Spacer(),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             decoration: BoxDecoration(
               color: surfaceLift,
               borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: graphite),
             ),
             child: const Row(
               children: [
-                Icon(Icons.circle, size: 7, color: statusGreen),
+                Icon(Icons.circle, size: 8, color: statusGreen),
                 SizedBox(width: 7),
                 Text(
-                  'Dữ liệu mẫu',
-                  style: TextStyle(color: muted, fontSize: 10),
+                  'Dữ liệu thực tế',
+                  style: TextStyle(
+                    color: muted,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ],
             ),
@@ -44,16 +53,19 @@ class TopBar extends StatelessWidget {
           IconButton(
             tooltip: 'Làm mới',
             onPressed: onRefresh,
-            icon: const Icon(Icons.refresh_rounded, size: 19),
+            icon: const Icon(Icons.refresh_rounded, size: 21, color: forest),
           ),
           const SizedBox(width: 8),
-          const Text(
-            'Thứ Hai, 26 tháng 10',
-            style: TextStyle(color: muted, fontSize: 11),
+          Text(
+            'Vụ mùa ${DateTime.now().year}',
+            style: const TextStyle(
+              color: muted,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ],
       ),
     );
   }
 }
-

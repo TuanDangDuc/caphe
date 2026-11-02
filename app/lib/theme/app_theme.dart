@@ -47,7 +47,7 @@ ThemeData buildAppTheme() {
         TextStyle(color: muted, fontSize: 10),
       ),
     ),
-    dialogTheme: const DialogThemeData(
+    dialogTheme: const DialogTheme(
       backgroundColor: surfaceLift,
       surfaceTintColor: Colors.transparent,
       titleTextStyle: TextStyle(

@@ -146,7 +146,7 @@ class _WeighingAndSettlementScreenState
               child: SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 value: subtractTare,
-                activeThumbColor: forest,
+                activeColor: forest,
                 title: const Text('Trừ bì trước khi tra Barem'),
                 subtitle:
                     const Text('Tắt nếu khối lượng cân đã là khối lượng tịnh.'),
@@ -274,7 +274,7 @@ class _WeighingAndSettlementScreenState
               )
             else ...[
               DropdownButtonFormField<String>(
-                initialValue: selectedConsignment?.id,
+                value: selectedConsignment?.id,
                 decoration:
                     const InputDecoration(labelText: 'Chọn tồn kho ký gửi'),
                 items: widget.consignments
@@ -508,7 +508,7 @@ class _WeighingAndSettlementScreenState
         scrollDirection: Axis.horizontal,
         child: DataTable(
           headingRowColor:
-              WidgetStatePropertyAll(forestLight.withValues(alpha: .35)),
+              WidgetStatePropertyAll(forestLight.withOpacity(.35)),
           columns: [
             const DataColumn(label: Text('Ẩm')),
             for (var tenth = 0; tenth <= 9; tenth++)
