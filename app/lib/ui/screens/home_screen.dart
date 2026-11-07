@@ -1,3 +1,4 @@
+// Trang chủ: tóm tắt mùa vụ, lợi nhuận, thu chi và thao tác nhanh.
 import 'package:flutter/material.dart';
 
 import '../../data/app_scope.dart';
