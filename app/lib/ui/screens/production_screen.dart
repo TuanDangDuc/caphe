@@ -1,3 +1,4 @@
+// Production screen: crop season overview with yield and cost breakdown.
 import 'package:flutter/material.dart';
 
 import '../../data/app_scope.dart';
