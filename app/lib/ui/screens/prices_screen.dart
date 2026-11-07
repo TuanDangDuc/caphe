@@ -1,3 +1,4 @@
+// Prices screen: regional coffee price reference updated daily.
 import 'package:flutter/material.dart';
 
 import '../../data/app_scope.dart';
