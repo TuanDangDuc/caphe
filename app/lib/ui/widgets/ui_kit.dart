@@ -1,0 +1,1064 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../data/app_scope.dart';
+import '../../data/app_store.dart';
+import '../../theme/app_theme.dart';
+import '../../utils/money.dart';
+
+/// White rounded surface used across every screen.
+class SurfaceCard extends StatelessWidget {
+  const SurfaceCard({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(16),
+    this.color = surfaceLift,
+    this.borderColor = hairline,
+    this.radius = 16,
+    this.onTap,
+  });
+
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final Color color;
+  final Color borderColor;
+  final double radius;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final decorated = Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(color: borderColor),
+      ),
+      child: child,
+    );
+    if (onTap == null) return decorated;
+    return Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(radius),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(onTap: onTap, child: decorated),
+    );
+  }
+}
+
+class SectionHeader extends StatelessWidget {
+  const SectionHeader({
+    super.key,
+    required this.title,
+    this.actionLabel,
+    this.onAction,
+    this.padding = const EdgeInsets.only(bottom: 10),
+  });
+
+  final String title;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: padding,
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              title,
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: ink,
+              ),
+            ),
+          ),
+          if (actionLabel != null)
+            GestureDetector(
+              onTap: onAction,
+              behavior: HitTestBehavior.opaque,
+              child: Row(
+                children: [
+                  Text(
+                    actionLabel!,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: clay,
+                    ),
+                  ),
+                  const SizedBox(width: 2),
+                  const Icon(Icons.chevron_right_rounded,
+                      size: 15, color: clay),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class PageHead extends StatelessWidget {
+  const PageHead({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.eyebrow,
+    this.trailing,
+    this.showBack = true,
+  });
+
+  final String title;
+  final String? subtitle;
+  final String? eyebrow;
+  final Widget? trailing;
+  final bool showBack;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              if (showBack)
+                GestureDetector(
+                  onTap: () => Navigator.maybePop(context),
+                  behavior: HitTestBehavior.opaque,
+                  child: const Padding(
+                    padding: EdgeInsets.only(right: 10, top: 4, bottom: 4),
+                    child: Icon(Icons.arrow_back_ios_new_rounded,
+                        size: 18, color: ink),
+                  ),
+                ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (eyebrow != null)
+                      Text(
+                        eyebrow!.toUpperCase(),
+                        style: const TextStyle(
+                          fontSize: 9,
+                          letterSpacing: 1.1,
+                          fontWeight: FontWeight.w700,
+                          color: muted,
+                        ),
+                      ),
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: 21,
+                        fontWeight: FontWeight.w700,
+                        color: ink,
+                        letterSpacing: -0.3,
+                      ),
+                    ),
+                    if (subtitle != null) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle!,
+                        style: const TextStyle(fontSize: 11, color: muted),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              if (trailing != null) trailing!,
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class SoftPill extends StatelessWidget {
+  const SoftPill(
+      {super.key, required this.label, this.icon, this.color = clay});
+
+  final String label;
+  final IconData? icon;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(
+        color: sandTint,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 12, color: color),
+            const SizedBox(width: 4),
+          ],
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w600,
+              color: color,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class PillTabs extends StatelessWidget {
+  const PillTabs({
+    super.key,
+    required this.tabs,
+    required this.index,
+    required this.onChanged,
+  });
+
+  final List<String> tabs;
+  final int index;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          for (var i = 0; i < tabs.length; i++)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: GestureDetector(
+                onTap: () => onChanged(i),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 160),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: index == i ? clayDeep : surfaceLift,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: index == i ? clayDeep : hairline,
+                    ),
+                  ),
+                  child: Text(
+                    tabs[i],
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: index == i ? surfaceLift : ink,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class StatLine extends StatelessWidget {
+  const StatLine({
+    super.key,
+    required this.label,
+    required this.value,
+    this.valueColor = ink,
+    this.bold = false,
+    this.padding = const EdgeInsets.symmetric(vertical: 8),
+  });
+
+  final String label;
+  final String value;
+  final Color valueColor;
+  final bool bold;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: padding,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                color: bold ? ink : muted,
+                fontWeight: bold ? FontWeight.w600 : FontWeight.w400,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Text(
+            value,
+            textAlign: TextAlign.right,
+            style: TextStyle(
+              fontSize: bold ? 13 : 12,
+              fontWeight: bold ? FontWeight.w700 : FontWeight.w600,
+              color: valueColor,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class FormLabel extends StatelessWidget {
+  const FormLabel(this.text, {super.key, this.hint});
+
+  final String text;
+  final String? hint;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        children: [
+          Text(
+            text,
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: ink,
+            ),
+          ),
+          if (hint != null) ...[
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                hint!,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 10, color: graphite),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class AppField extends StatelessWidget {
+  const AppField({
+    super.key,
+    required this.label,
+    this.controller,
+    this.hint,
+    this.keyboardType,
+    this.readOnly = false,
+    this.maxLines = 1,
+    this.suffix,
+    this.onChanged,
+    this.inputFormatters,
+  });
+
+  final String label;
+  final TextEditingController? controller;
+  final String? hint;
+  final TextInputType? keyboardType;
+  final bool readOnly;
+  final int maxLines;
+  final String? suffix;
+  final ValueChanged<String>? onChanged;
+  final List<TextInputFormatter>? inputFormatters;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        FormLabel(label),
+        TextField(
+          controller: controller,
+          keyboardType: keyboardType,
+          readOnly: readOnly,
+          maxLines: maxLines,
+          onChanged: onChanged,
+          inputFormatters: inputFormatters,
+          style: TextStyle(
+            fontSize: 13,
+            color: readOnly ? muted : ink,
+            fontWeight: FontWeight.w500,
+          ),
+          decoration: InputDecoration(
+            hintText: hint,
+            suffixText: suffix,
+            suffixStyle: const TextStyle(fontSize: 11, color: muted),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class PickerField extends StatelessWidget {
+  const PickerField({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.options,
+    required this.onChanged,
+  });
+
+  final String label;
+  final String value;
+  final List<String> options;
+  final ValueChanged<String> onChanged;
+
+  Future<void> _open(BuildContext context) async {
+    final result = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: surfaceLift,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (_) => _OptionSheet(
+        title: label,
+        options: options,
+        selected: value,
+      ),
+    );
+    if (result != null && result != value) onChanged(result);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        FormLabel(label),
+        InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: () => _open(context),
+          child: Container(
+            height: 45,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            decoration: BoxDecoration(
+              color: surfaceLift,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: hairline),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    value,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 13, color: ink),
+                  ),
+                ),
+                const Icon(Icons.keyboard_arrow_down_rounded,
+                    size: 18, color: muted),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _OptionSheet extends StatelessWidget {
+  const _OptionSheet({
+    required this.title,
+    required this.options,
+    required this.selected,
+  });
+
+  final String title;
+  final List<String> options;
+  final String selected;
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 6),
+            child: Text(
+              title,
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: ink,
+              ),
+            ),
+          ),
+          Flexible(
+            child: ListView(
+              shrinkWrap: true,
+              children: [
+                for (final option in options)
+                  ListTile(
+                    dense: true,
+                    title: Text(
+                      option,
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: ink,
+                        fontWeight: option == selected
+                            ? FontWeight.w700
+                            : FontWeight.w400,
+                      ),
+                    ),
+                    trailing: option == selected
+                        ? const Icon(Icons.check_rounded, size: 18, color: clay)
+                        : null,
+                    onTap: () => Navigator.pop(context, option),
+                  ),
+                const SizedBox(height: 8),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class DateField extends StatelessWidget {
+  const DateField({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.onChanged,
+    this.firstDate,
+    this.lastDate,
+  });
+
+  final String label;
+  final DateTime value;
+  final ValueChanged<DateTime> onChanged;
+  final DateTime? firstDate;
+  final DateTime? lastDate;
+
+  Future<void> _open(BuildContext context) async {
+    final first = firstDate ?? DateTime(2018);
+    final last = lastDate ?? DateTime(2030);
+    final initial = value.isBefore(first)
+        ? first
+        : value.isAfter(last)
+            ? last
+            : value;
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: first,
+      lastDate: last,
+      helpText: 'Chọn ngày',
+    );
+    if (picked != null) onChanged(picked);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        FormLabel(label),
+        InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: () => _open(context),
+          child: Container(
+            height: 45,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            decoration: BoxDecoration(
+              color: surfaceLift,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: hairline),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.calendar_today_outlined,
+                    size: 15, color: muted),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    formatDate(value),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12, color: ink),
+                  ),
+                ),
+                const Icon(Icons.keyboard_arrow_down_rounded,
+                    size: 16, color: muted),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class PrimaryAction extends StatelessWidget {
+  const PrimaryAction({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.icon,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: double.infinity,
+      height: 50,
+      child: FilledButton.icon(
+        onPressed: onPressed,
+        icon: icon == null ? const SizedBox.shrink() : Icon(icon, size: 18),
+        label: Text(
+          label,
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+        ),
+        style: FilledButton.styleFrom(
+          backgroundColor: clayDeep,
+          foregroundColor: surfaceLift,
+          disabledBackgroundColor: graphite,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class GhostAction extends StatelessWidget {
+  const GhostAction({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.icon,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: double.infinity,
+      height: 48,
+      child: OutlinedButton.icon(
+        onPressed: onPressed,
+        icon: icon == null ? const SizedBox.shrink() : Icon(icon, size: 17),
+        label: Text(
+          label,
+          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+        ),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: clayDeep,
+          side: const BorderSide(color: hairline),
+          backgroundColor: surfaceLift,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class InlineNote extends StatelessWidget {
+  const InlineNote(
+      {super.key, required this.text, this.icon = Icons.info_outline_rounded});
+
+  final String text;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(11),
+      decoration: BoxDecoration(
+        color: claySoft,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 15, color: clay),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              text,
+              style: const TextStyle(fontSize: 10.5, color: clay, height: 1.45),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class TrendChip extends StatelessWidget {
+  const TrendChip({super.key, required this.value, this.suffix = '%'});
+
+  final double value;
+  final String suffix;
+
+  @override
+  Widget build(BuildContext context) {
+    final positive = value >= 0;
+    final color = positive ? olive : statusRed;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+        color: positive ? softGreen : const Color(0xFFF7E9E8),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            positive
+                ? Icons.arrow_upward_rounded
+                : Icons.arrow_downward_rounded,
+            size: 11,
+            color: color,
+          ),
+          const SizedBox(width: 2),
+          Text(
+            '${formatDecimal(value.abs())}$suffix',
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+              color: color,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class MeterBar extends StatelessWidget {
+  const MeterBar({
+    super.key,
+    required this.value,
+    this.color = clay,
+    this.height = 5,
+    this.background = sandTint,
+  });
+
+  final double value;
+  final Color color;
+  final double height;
+  final Color background;
+
+  @override
+  Widget build(BuildContext context) {
+    final ratio = value.isNaN ? 0.0 : value.clamp(0.0, 1.0);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(height),
+      child: Container(
+        height: height,
+        color: background,
+        child: FractionallySizedBox(
+          alignment: Alignment.centerLeft,
+          widthFactor: ratio,
+          child: Container(color: color),
+        ),
+      ),
+    );
+  }
+}
+
+class MiniBars extends StatelessWidget {
+  const MiniBars({
+    super.key,
+    required this.values,
+    required this.labels,
+    this.height = 74,
+    this.highlight = -1,
+  });
+
+  final List<double> values;
+  final List<String> labels;
+  final double height;
+  final int highlight;
+
+  @override
+  Widget build(BuildContext context) {
+    final maxValue = values.fold<double>(0, (max, v) => v > max ? v : max);
+    return SizedBox(
+      height: height + 20,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          for (var i = 0; i < values.length; i++)
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 3),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.bottomCenter,
+                        child: FractionallySizedBox(
+                          heightFactor: maxValue == 0
+                              ? 0.04
+                              : (values[i] / maxValue).clamp(0.04, 1),
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: i == highlight ? clayDeep : claySoft,
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      labels[i],
+                      style: const TextStyle(fontSize: 9, color: graphite),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+Future<String?> showSeasonSheet(
+  BuildContext context,
+  AppStore store, {
+  String? selected,
+  String? excludeId,
+}) {
+  final current = selected ?? store.seasonId;
+  return showModalBottomSheet<String>(
+    context: context,
+    backgroundColor: surfaceLift,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    ),
+    builder: (_) => SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(20, 18, 20, 6),
+            child: Text(
+              'Chọn mùa vụ',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: ink,
+              ),
+            ),
+          ),
+          for (final season in store.seasons.where((s) => s.id != excludeId))
+            ListTile(
+              dense: true,
+              title: Text(
+                season.ten,
+                style: TextStyle(
+                  fontSize: 13,
+                  color: ink,
+                  fontWeight:
+                      season.id == current ? FontWeight.w700 : FontWeight.w400,
+                ),
+              ),
+              subtitle: Text(
+                '${formatDate(season.batDau)} – ${formatDate(season.ketThuc)} · ${season.trangThai}',
+                style: const TextStyle(fontSize: 10, color: muted),
+              ),
+              trailing: season.id == current
+                  ? const Icon(Icons.check_rounded, size: 18, color: clay)
+                  : null,
+              onTap: () => Navigator.pop(context, season.id),
+            ),
+          const SizedBox(height: 8),
+        ],
+      ),
+    ),
+  );
+}
+
+class DemoSourceBar extends StatelessWidget {
+  const DemoSourceBar({super.key, this.trailing = 'Minh họa'});
+
+  final String trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+      color: sandTint,
+      child: Row(
+        children: [
+          const Icon(Icons.wifi_off_rounded, size: 12, color: muted),
+          const SizedBox(width: 6),
+          const Expanded(
+            child: Text(
+              'Nguồn tuyến · Dữ liệu trên thiết bị',
+              style: TextStyle(fontSize: 9.5, color: muted),
+            ),
+          ),
+          Text(
+            trailing,
+            style: const TextStyle(
+              fontSize: 9.5,
+              color: muted,
+              fontStyle: FontStyle.italic,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class CompactSelect extends StatelessWidget {
+  const CompactSelect({
+    super.key,
+    required this.icon,
+    required this.value,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String value;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(10),
+      onTap: onTap,
+      child: Container(
+        height: 40,
+        padding: const EdgeInsets.symmetric(horizontal: 11),
+        decoration: BoxDecoration(
+          color: surfaceLift,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: hairline),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, size: 14, color: clay),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: ink,
+                ),
+              ),
+            ),
+            const Icon(Icons.keyboard_arrow_down_rounded,
+                size: 15, color: muted),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class SeasonSwitcher extends StatelessWidget {
+  const SeasonSwitcher({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final store = AppScope.of(context);
+    return GestureDetector(
+      onTap: () => _open(context, store),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+        decoration: BoxDecoration(
+          color: surfaceLift,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: hairline),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.calendar_month_outlined, size: 13, color: clay),
+            const SizedBox(width: 6),
+            Text(
+              store.season.ten,
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: ink,
+              ),
+            ),
+            const SizedBox(width: 2),
+            const Icon(Icons.keyboard_arrow_down_rounded,
+                size: 15, color: muted),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _open(BuildContext context, AppStore store) async {
+    final selected = await showSeasonSheet(context, store);
+    if (selected != null) store.selectSeason(selected);
+  }
+}
+
+class EmptyNote extends StatelessWidget {
+  const EmptyNote(
+      {super.key, required this.text, this.icon = Icons.inbox_rounded});
+
+  final String text;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 26),
+      child: Column(
+        children: [
+          Icon(icon, size: 26, color: graphite),
+          const SizedBox(height: 8),
+          Text(
+            text,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 11, color: muted),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Standard "page list" padding used by tab roots and pushed screens.
+EdgeInsets pagePadding() => const EdgeInsets.fromLTRB(16, 8, 16, 28);

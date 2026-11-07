@@ -1,0 +1,521 @@
+import 'package:flutter/material.dart';
+
+import '../../data/app_scope.dart';
+import '../../theme/app_theme.dart';
+import '../../utils/money.dart';
+import '../widgets/ui_kit.dart';
+import 'close_season_screen.dart';
+import 'compare_screen.dart';
+import 'expense_ledger_screen.dart';
+import 'harvest_hub_screen.dart';
+import 'prices_screen.dart';
+import 'production_screen.dart';
+
+class SettingsScreen extends StatelessWidget {
+  const SettingsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final store = AppScope.of(context);
+    final season = store.season;
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
+      children: [
+        const Text(
+          'Cài đặt',
+          style: TextStyle(
+            fontSize: 21,
+            fontWeight: FontWeight.w700,
+            color: ink,
+            letterSpacing: -0.3,
+          ),
+        ),
+        const SizedBox(height: 2),
+        const Text(
+          'Sổ tay nông hộ · Cà phê',
+          style: TextStyle(fontSize: 11, color: muted),
+        ),
+        const SizedBox(height: 14),
+        // ── Profile card ──────────────────────────────────────────────────────
+        SurfaceCard(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              Container(
+                width: 50,
+                height: 50,
+                decoration: BoxDecoration(
+                  color: claySoft,
+                  borderRadius: BorderRadius.circular(15),
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  store.farmerInitials,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: clayDeep,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      store.farmer,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: ink,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${store.garden} · ${formatDecimal(season.dienTichHa, decimals: 1)} ha',
+                      style: const TextStyle(fontSize: 10.5, color: muted),
+                    ),
+                    const SizedBox(height: 6),
+                    const SoftPill(
+                      label: 'Hộ nông dân',
+                      icon: Icons.verified_user_outlined,
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: 'Chỉnh sửa thông tin',
+                icon: const Icon(Icons.edit_outlined, size: 18, color: clay),
+                onPressed: () => _openEditProfile(context),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        // ── Vụ mùa ───────────────────────────────────────────────────────────
+        const SectionHeader(title: 'Vụ mùa'),
+        SurfaceCard(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          child: Column(
+            children: [
+              _MenuTile(
+                icon: Icons.eco_outlined,
+                title: 'Theo dõi sinh trưởng vườn',
+                caption: 'Sản lượng, chi phí và lịch sử vụ',
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const ProductionScreen(),
+                  ),
+                ),
+              ),
+              const Divider(height: 1),
+              _MenuTile(
+                icon: Icons.agriculture_outlined,
+                title: 'Thu hoạch & phơi sấy',
+                caption: 'Các đợt hái, sấy và quy đổi',
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const HarvestHubScreen(),
+                  ),
+                ),
+              ),
+              const Divider(height: 1),
+              _MenuTile(
+                icon: Icons.compare_arrows_rounded,
+                title: 'So sánh mùa vụ',
+                caption: 'Đối chiếu năng suất và lợi nhuận',
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const CompareScreen(),
+                  ),
+                ),
+              ),
+              const Divider(height: 1),
+              _MenuTile(
+                icon: Icons.lock_clock_outlined,
+                title: 'Khép vụ và mở vụ mới',
+                caption: 'Chốt số liệu, sang năm canh tác',
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const CloseSeasonScreen(),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        // ── Sổ sách ───────────────────────────────────────────────────────────
+        const SectionHeader(title: 'Sổ sách'),
+        SurfaceCard(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          child: Column(
+            children: [
+              _MenuTile(
+                icon: Icons.menu_book_outlined,
+                title: 'Sổ chi phí',
+                caption: 'Toàn bộ khoản chi của vụ',
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const ExpenseLedgerScreen(showBack: true),
+                  ),
+                ),
+              ),
+              const Divider(height: 1),
+              _MenuTile(
+                icon: Icons.trending_up_rounded,
+                title: 'Giá cà phê',
+                caption: 'Giá tham khảo theo vùng',
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const PricesScreen(),
+                  ),
+                ),
+              ),
+              const Divider(height: 1),
+              _MenuTile(
+                icon: Icons.switch_account_outlined,
+                title: 'Đổi mùa vụ đang xem',
+                caption: '${store.seasons.length} mùa vụ trong sổ',
+                onTap: () {
+                  showModalBottomSheet<void>(
+                    context: context,
+                    backgroundColor: surfaceLift,
+                    shape: const RoundedRectangleBorder(
+                      borderRadius:
+                          BorderRadius.vertical(top: Radius.circular(20)),
+                    ),
+                    builder: (_) => SafeArea(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Padding(
+                            padding: EdgeInsets.fromLTRB(20, 18, 20, 8),
+                            child: Text(
+                              'Chọn mùa vụ',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                                color: ink,
+                              ),
+                            ),
+                          ),
+                          for (final item in store.seasons)
+                            ListTile(
+                              dense: true,
+                              title: Text(
+                                item.ten,
+                                style: const TextStyle(fontSize: 13),
+                              ),
+                              trailing: item.id == store.seasonId
+                                  ? const Icon(Icons.check_rounded,
+                                      size: 18, color: clay)
+                                  : null,
+                              onTap: () {
+                                store.selectSeason(item.id);
+                                Navigator.pop(context);
+                              },
+                            ),
+                          const SizedBox(height: 10),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        // ── Giới thiệu ────────────────────────────────────────────────────────
+        const SectionHeader(title: 'Giới thiệu'),
+        SurfaceCard(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          child: Column(
+            children: [
+              _MenuTile(
+                icon: Icons.info_outline_rounded,
+                title: 'Về Sổ Cà Phê',
+                caption: 'Phiên bản 1.0.0 · Dữ liệu lưu trên thiết bị',
+                onTap: () {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        'Sổ Cà Phê giúp nông hộ ghi sổ vườn, chi phí và mùa vụ.',
+                      ),
+                    ),
+                  );
+                },
+              ),
+              const Divider(height: 1),
+              _MenuTile(
+                icon: Icons.support_agent_rounded,
+                title: 'Hỗ trợ kỹ thuật',
+                caption: 'Gọi 1900 0000 · 7:00 – 17:00',
+                onTap: () {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Tổng đài hỗ trợ: 1900 0000.'),
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 20),
+        const Center(
+          child: Text(
+            'Sổ Cà Phê · 1.0.0',
+            style: TextStyle(fontSize: 9.5, color: graphite),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _openEditProfile(BuildContext context) async {
+    final store = AppScope.read(context);
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: surfaceLift,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (_) => AppScope(
+        store: store,
+        child: _EditProfileSheet(
+          initialFarmer: store.farmer,
+          initialGarden: store.garden,
+        ),
+      ),
+    );
+  }
+}
+
+class _EditProfileSheet extends StatefulWidget {
+  const _EditProfileSheet({
+    required this.initialFarmer,
+    required this.initialGarden,
+  });
+
+  final String initialFarmer;
+  final String initialGarden;
+
+  @override
+  State<_EditProfileSheet> createState() => _EditProfileSheetState();
+}
+
+class _EditProfileSheetState extends State<_EditProfileSheet> {
+  late final TextEditingController _farmerCtrl;
+  late final TextEditingController _gardenCtrl;
+  final _formKey = GlobalKey<FormState>();
+
+  @override
+  void initState() {
+    super.initState();
+    _farmerCtrl = TextEditingController(text: widget.initialFarmer);
+    _gardenCtrl = TextEditingController(text: widget.initialGarden);
+  }
+
+  @override
+  void dispose() {
+    _farmerCtrl.dispose();
+    _gardenCtrl.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    AppScope.read(context).updateFarmerInfo(
+      farmerName: _farmerCtrl.text,
+      gardenName: _gardenCtrl.text,
+    );
+    Navigator.pop(context);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bottom = MediaQuery.of(context).viewInsets.bottom;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 24, 20, 24 + bottom),
+      child: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Chỉnh sửa thông tin nông hộ',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: ink,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.close_rounded, size: 20, color: muted),
+                  onPressed: () => Navigator.pop(context),
+                ),
+              ],
+            ),
+            const SizedBox(height: 18),
+            const _FieldLabel(label: 'Tên chủ hộ'),
+            const SizedBox(height: 6),
+            TextFormField(
+              controller: _farmerCtrl,
+              textCapitalization: TextCapitalization.words,
+              style: const TextStyle(fontSize: 13, color: ink),
+              decoration: _inputDecoration(hint: 'Nhập tên chủ hộ'),
+              validator: (v) =>
+                  (v == null || v.trim().isEmpty) ? 'Không được để trống' : null,
+            ),
+            const SizedBox(height: 14),
+            const _FieldLabel(label: 'Tên vườn'),
+            const SizedBox(height: 6),
+            TextFormField(
+              controller: _gardenCtrl,
+              textCapitalization: TextCapitalization.words,
+              style: const TextStyle(fontSize: 13, color: ink),
+              decoration: _inputDecoration(hint: 'Nhập tên vườn'),
+              validator: (v) =>
+                  (v == null || v.trim().isEmpty) ? 'Không được để trống' : null,
+            ),
+            const SizedBox(height: 24),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: _save,
+                style: FilledButton.styleFrom(
+                  backgroundColor: clayDeep,
+                  foregroundColor: surfaceLift,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+                child: const Text(
+                  'Lưu thay đổi',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  InputDecoration _inputDecoration({required String hint}) {
+    return InputDecoration(
+      hintText: hint,
+      hintStyle: const TextStyle(fontSize: 13, color: graphite),
+      filled: true,
+      fillColor: paper,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(color: hairline),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(color: hairline),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(color: clay, width: 1.5),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(color: statusRed),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(color: statusRed, width: 1.5),
+      ),
+    );
+  }
+}
+
+class _FieldLabel extends StatelessWidget {
+  const _FieldLabel({required this.label});
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      label,
+      style: const TextStyle(
+        fontSize: 11.5,
+        fontWeight: FontWeight.w600,
+        color: ink,
+      ),
+    );
+  }
+}
+
+class _MenuTile extends StatelessWidget {
+  const _MenuTile({
+    required this.icon,
+    required this.title,
+    required this.caption,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String caption;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 11),
+        child: Row(
+          children: [
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: sandTint,
+                borderRadius: BorderRadius.circular(9),
+              ),
+              child: Icon(icon, size: 17, color: clayDeep),
+            ),
+            const SizedBox(width: 11),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: ink,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    caption,
+                    style: const TextStyle(fontSize: 10, color: muted),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right_rounded, size: 18, color: graphite),
+          ],
+        ),
+      ),
+    );
+  }
+}

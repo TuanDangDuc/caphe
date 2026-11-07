@@ -15,39 +15,69 @@ const statusRed = Color(0xFFB85F59);
 const aqua = Color(0xFFB6AD90);
 const coffee = Color(0xFF582F0E);
 
+/// Design tokens matching the mobile mockups.
+const paper = Color(0xFFF7F6F1);
+const hairline = Color(0xFFE6E2D6);
+const sandTint = Color(0xFFF2EDE3);
+const clay = Color(0xFF7A5230);
+const clayDeep = Color(0xFF5B3A21);
+const claySoft = Color(0xFFF4EADD);
+const oliveTint = Color(0xFFE9EBDE);
+const olive = Color(0xFF5D6B46);
+const amber = Color(0xFFC08A4A);
+const softGreen = Color(0xFFEFF2E6);
+
 ThemeData buildAppTheme() {
-  return ThemeData(
+  final base = ThemeData(
     useMaterial3: true,
-    scaffoldBackgroundColor: canvas,
+    scaffoldBackgroundColor: paper,
     colorScheme: ColorScheme.fromSeed(
       seedColor: forest,
-      primary: forest,
-      secondary: copper,
-      tertiary: aqua,
+      primary: clayDeep,
+      secondary: clay,
+      tertiary: gold,
       brightness: Brightness.light,
       surface: canvas,
       onSurface: ink,
       onPrimary: surfaceLift,
-      onSecondary: ink,
+      onSecondary: surfaceLift,
       onTertiary: ink,
       outline: graphite,
     ),
     fontFamily: 'Inter',
+  );
+
+  return base.copyWith(
     appBarTheme: const AppBarTheme(
-      backgroundColor: canvas,
+      backgroundColor: paper,
       foregroundColor: ink,
       elevation: 0,
+      scrolledUnderElevation: 0,
       centerTitle: false,
       surfaceTintColor: Colors.transparent,
     ),
-    navigationBarTheme: const NavigationBarThemeData(
-      backgroundColor: surfaceLift,
-      indicatorColor: forestLight,
-      labelTextStyle: WidgetStatePropertyAll(
-        TextStyle(color: muted, fontSize: 10),
-      ),
-    ),
-    dialogTheme: const DialogTheme(
+    textTheme: base.textTheme.apply(bodyColor: ink, displayColor: ink).copyWith(
+          bodyLarge: const TextStyle(fontSize: 14, color: ink, height: 1.4),
+          bodyMedium: const TextStyle(fontSize: 13, color: ink, height: 1.45),
+          bodySmall: const TextStyle(fontSize: 11, color: muted, height: 1.4),
+          titleLarge: const TextStyle(
+            fontSize: 22,
+            fontWeight: FontWeight.w700,
+            color: ink,
+            letterSpacing: -0.4,
+          ),
+          titleMedium: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+            color: ink,
+          ),
+          titleSmall: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+            color: ink,
+          ),
+        ),
+    dialogTheme: const DialogThemeData(
       backgroundColor: surfaceLift,
       surfaceTintColor: Colors.transparent,
       titleTextStyle: TextStyle(
@@ -57,24 +87,36 @@ ThemeData buildAppTheme() {
       ),
       contentTextStyle: TextStyle(color: muted, fontSize: 14),
     ),
+    bottomSheetTheme: const BottomSheetThemeData(
+      backgroundColor: surfaceLift,
+      surfaceTintColor: Colors.transparent,
+    ),
+    dividerTheme:
+        const DividerThemeData(color: hairline, thickness: 1, space: 1),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: const Color(0xFFFAFAF7),
-      labelStyle: const TextStyle(color: muted),
-      hintStyle: const TextStyle(color: muted),
+      fillColor: surfaceLift,
+      hintStyle: const TextStyle(color: graphite, fontSize: 13),
+      labelStyle: const TextStyle(color: muted, fontSize: 12),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(6),
-        borderSide: const BorderSide(color: graphite),
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(color: hairline),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(6),
-        borderSide: const BorderSide(color: graphite),
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(color: hairline),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(6),
-        borderSide: const BorderSide(color: irisGlow),
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(color: clay, width: 1.4),
       ),
+    ),
+    snackBarTheme: const SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: clayDeep,
+      contentTextStyle: TextStyle(color: surfaceLift, fontSize: 13),
+      insetPadding: EdgeInsets.all(16),
     ),
   );
 }
-
