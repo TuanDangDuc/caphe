@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../../../data/kett_table.dart';
+
+import '../../../services/weighing_calculator_service.dart';
 import '../../../theme/app_theme.dart';
 import '../../../utils/formatters.dart';
 import '../data/transaction_mock_repository.dart';
@@ -14,16 +15,24 @@ class WeighingForm extends StatefulWidget {
 }
 
 class _WeighingFormState extends State<WeighingForm> {
+  final _calculator = WeighingCalculatorService();
   final tongCanController = TextEditingController();
-  final soLuongBaoController = TextEditingController(text: '0');
-  final trongLuongBaoController = TextEditingController(text: '0.5');
-  final doAmController = TextEditingController(text: '18.0');
+  final soLuongBaoController = TextEditingController();
+  final trongLuongBaoController = TextEditingController();
+  final doAmController = TextEditingController();
+  final doTapController = TextEditingController();
   final donGiaController = TextEditingController();
-  final tenDaiLyController = TextEditingController(text: 'Đại lý Minh Phát');
-  bool coTruBi = false;
-  String loaiXuLy = 'Cà nhân';
+  final tenDaiLyController = TextEditingController();
+  final kgTruThucTeController = TextEditingController();
 
-  static const loaiOptions = ['Cà nhân', 'Cà tươi', 'Cà xô'];
+  bool coTruBi = false;
+  bool coDuDi = false;
+  String loaiXuLy = 'KY_GUI';
+
+  static const loaiOptions = <String, String>{
+    'BAN_NGAY': 'Bán ngay',
+    'KY_GUI': 'Ký gửi',
+  };
 
   double get tongCan =>
       double.tryParse(tongCanController.text.trim().replaceAll(',', '.')) ?? 0;
@@ -34,16 +43,34 @@ class _WeighingFormState extends State<WeighingForm> {
       0;
   double get doAm =>
       double.tryParse(doAmController.text.trim().replaceAll(',', '.')) ?? 18.0;
+  double get doTap =>
+      double.tryParse(doTapController.text.trim().replaceAll(',', '.')) ?? 0;
   double get donGia =>
-      double.tryParse(donGiaController.text.trim().replaceAll(',', '').replaceAll('.', '')) ??
-      0;
+      double.tryParse(
+            donGiaController.text.trim().replaceAll(',', '').replaceAll('.', ''),
+          ) ??
+          0;
+  double? get kgTruThucTeOverride {
+    if (!coDuDi) return null;
+    final v = double.tryParse(
+      kgTruThucTeController.text.trim().replaceAll(',', '.'),
+    );
+    return v;
+  }
 
-  double get tongBi => coTruBi ? soLuongBao * trongLuongBao : 0;
-  double get khoiLuongTinh => (tongCan - tongBi).clamp(0, double.infinity);
-  double? get tyLeTru => kettIIDeduction(doAm);
-  double get khoiLuongThucNhan =>
-      tyLeTru == null ? khoiLuongTinh : khoiLuongTinh * (1 - tyLeTru! / 100);
-  double get thanhTien => khoiLuongThucNhan * donGia;
+  WeighingCalculationResult? get _result {
+    if (tongCan <= 0) return null;
+    return _calculator.calculateWeighing(
+      tongSoCanKg: tongCan,
+      coTruBi: coTruBi,
+      soLuongBao: soLuongBao,
+      trongLuongVoBao: trongLuongBao,
+      doAmDoDuoc: doAm,
+      doTapDoDuoc: doTap,
+      overrideActualDeductionKg: kgTruThucTeOverride,
+      donGiaGiaoDich: donGia,
+    );
+  }
 
   @override
   void dispose() {
@@ -51,15 +78,30 @@ class _WeighingFormState extends State<WeighingForm> {
     soLuongBaoController.dispose();
     trongLuongBaoController.dispose();
     doAmController.dispose();
+    doTapController.dispose();
     donGiaController.dispose();
     tenDaiLyController.dispose();
+    kgTruThucTeController.dispose();
     super.dispose();
   }
 
   void _save() {
-    if (tongCan <= 0 || donGia <= 0) {
+    final result = _result;
+    if (result == null || donGia <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Vui lòng nhập khối lượng cân và đơn giá hợp lệ.')),
+        const SnackBar(
+          content: Text('Nhập khối lượng cân và đơn giá hợp lệ.'),
+        ),
+      );
+      return;
+    }
+    if (!result.isMoistureInKettRange && kgTruThucTeOverride == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Độ ẩm ngoài bảng Kett — bật dư dị hoặc nhập kg trừ thỏa thuận.',
+          ),
+        ),
       );
       return;
     }
@@ -70,30 +112,38 @@ class _WeighingFormState extends State<WeighingForm> {
         muaVuId: 'mv-001',
         daiLyId: 'dl-001',
         tenDaiLy: tenDaiLyController.text.trim(),
-        tongSoCanKg: tongCan,
-        coTruBi: coTruBi,
-        soLuongBao: soLuongBao,
-        trongLuongVoBao: trongLuongBao,
-        doAmDoDuoc: doAm,
-        khoiLuongThucNhanKg: double.parse(khoiLuongThucNhan.toStringAsFixed(1)),
-        donGiaGiaoDich: donGia,
-        thanhTien: double.parse(thanhTien.toStringAsFixed(0)),
+        tongSoCanKg: result.tongSoCanKg,
+        coTruBi: result.coTruBi,
+        soLuongBao: result.soLuongBao,
+        trongLuongVoBao: result.trongLuongVoBao,
+        doAmDoDuoc: result.doAmDoDuoc,
+        doTapDoDuoc: result.doTapDoDuoc,
+        khoiLuongTinhKg: result.khoiLuongTinhKg,
+        soKyTruThucTe: result.soKyTruThucTe,
+        coDuDiTruChuan: result.coDuDiTruChuan,
+        khoiLuongThucNhanKg: result.khoiLuongThucNhanKg,
+        donGiaGiaoDich: result.donGiaGiaoDich,
+        thanhTien: result.thanhTien,
         loaiXuLy: loaiXuLy,
         ngayCan: DateTime.now(),
       ),
     );
   }
 
+  void _touch() => setState(() {});
+
   @override
   Widget build(BuildContext context) {
+    final result = _result;
     final bottom = MediaQuery.viewInsetsOf(context).bottom;
     return Padding(
       padding: EdgeInsets.only(bottom: bottom),
       child: Container(
-        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .92),
+        constraints:
+            BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .92),
         decoration: const BoxDecoration(
           color: surfaceLift,
-          border: Border(top: BorderSide(color: graphite)),
+          border: Border(top: BorderSide(color: hairline)),
           borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
         ),
         child: SafeArea(
@@ -108,94 +158,105 @@ class _WeighingFormState extends State<WeighingForm> {
                     width: 36,
                     height: 4,
                     margin: const EdgeInsets.only(bottom: 18),
-                    decoration: BoxDecoration(color: graphite, borderRadius: BorderRadius.circular(6)),
+                    decoration: BoxDecoration(
+                      color: hairline,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
                   ),
                 ),
-                const Text('Tạo phiếu cân mới',
-                    style: TextStyle(color: forest, fontSize: 18, fontWeight: FontWeight.w800)),
+                const Text(
+                  'Tạo phiếu cân',
+                  style: TextStyle(
+                    color: ink,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
                 const SizedBox(height: 4),
-                const Text('Hệ thống tự động tra Barem Kett II và tính toán tiền.',
-                    style: TextStyle(color: muted, fontSize: 10)),
+                const Text(
+                  'Hệ thống tra bảng Kett II và trừ tạp — không tự tính trên form.',
+                  style: TextStyle(color: muted, fontSize: 10),
+                ),
                 const SizedBox(height: 20),
-                _label('Tên đại lý giao nhận'),
-                TextField(controller: tenDaiLyController, decoration: _dec('Đại lý Minh Phát')),
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _label('Loại cà phê'),
-                          DropdownButtonFormField<String>(
-                            value: loaiXuLy,
-                            decoration: _dec(''),
-                            items: loaiOptions
-                                .map((s) => DropdownMenuItem(value: s, child: Text(s)))
-                                .toList(),
-                            onChanged: (v) {
-                              if (v != null) setState(() => loaiXuLy = v);
-                            },
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _label('Tổng cân (kg) *'),
-                          TextField(
-                            controller: tongCanController,
-                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                            onChanged: (_) => setState(() {}),
-                            decoration: _dec('Ví dụ: 1300'),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+                _label('Tên đại lý'),
+                TextField(
+                  controller: tenDaiLyController,
+                  decoration: _dec('Vd: Đại lý Minh Phát'),
                 ),
                 const SizedBox(height: 14),
-                // Tare toggle
+                _label('Hình thức bán'),
+                DropdownButtonFormField<String>(
+                  value: loaiXuLy,
+                  decoration: _dec(''),
+                  items: loaiOptions.entries
+                      .map(
+                        (e) => DropdownMenuItem(
+                          value: e.key,
+                          child: Text(e.value),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (v) {
+                    if (v != null) setState(() => loaiXuLy = v);
+                  },
+                ),
+                const SizedBox(height: 14),
+                _label('Tổng cân (kg) *'),
+                TextField(
+                  controller: tongCanController,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  onChanged: (_) => _touch(),
+                  decoration: _dec('Vd: 1300'),
+                ),
+                const SizedBox(height: 14),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF5F4EF),
+                    color: sandTint,
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Row(
                     children: [
                       Switch(
                         value: coTruBi,
-                        activeColor: forest,
+                        activeColor: clayDeep,
                         onChanged: (v) => setState(() => coTruBi = v),
                       ),
-                      const SizedBox(width: 8),
                       const Expanded(
                         child: Text(
-                          'Trừ bì vỏ bao trước khi tra Barem',
-                          style: TextStyle(color: ink, fontSize: 12, fontWeight: FontWeight.w600),
+                          'Trừ bì vỏ bao',
+                          style: TextStyle(
+                            color: ink,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                     ],
                   ),
                 ),
                 if (coTruBi) ...[
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Tổng bì = số bao × khối lượng mỗi bao (kg).',
+                    style: TextStyle(fontSize: 10, color: muted, height: 1.35),
+                  ),
+                  const SizedBox(height: 10),
                   Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            _label('Số lượng bao'),
+                            _label('Số bao'),
                             TextField(
                               controller: soLuongBaoController,
                               keyboardType: TextInputType.number,
-                              onChanged: (_) => setState(() {}),
-                              decoration: _dec('12'),
+                              onChanged: (_) => _touch(),
+                              decoration: _dec('Vd: 12', suffix: 'bao'),
                             ),
                           ],
                         ),
@@ -205,18 +266,31 @@ class _WeighingFormState extends State<WeighingForm> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            _label('Trọng lượng vỏ/bao (kg)'),
+                            _label('Khối lượng vỏ/bao'),
                             TextField(
                               controller: trongLuongBaoController,
-                              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                              onChanged: (_) => setState(() {}),
-                              decoration: _dec('0.5'),
+                              keyboardType: const TextInputType.numberWithOptions(
+                                decimal: true,
+                              ),
+                              onChanged: (_) => _touch(),
+                              decoration: _dec('Vd: 0,5', suffix: 'kg/bao'),
                             ),
                           ],
                         ),
                       ),
                     ],
                   ),
+                  if (tongCan > 0 && (soLuongBao > 0 || trongLuongBao > 0)) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      'Tổng trừ bì: ${(soLuongBao * trongLuongBao).toStringAsFixed(1)} kg',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: clay,
+                      ),
+                    ),
+                  ],
                 ],
                 const SizedBox(height: 14),
                 Row(
@@ -225,12 +299,14 @@ class _WeighingFormState extends State<WeighingForm> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          _label('Độ ẩm đo (%) *'),
+                          _label('Độ ẩm (%) *'),
                           TextField(
                             controller: doAmController,
-                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                            onChanged: (_) => setState(() {}),
-                            decoration: _dec('18.0'),
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                            onChanged: (_) => _touch(),
+                            decoration: _dec('Vd: 18,0'),
                           ),
                         ],
                       ),
@@ -240,65 +316,66 @@ class _WeighingFormState extends State<WeighingForm> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          _label('Đơn giá (đ/kg) *'),
+                          _label('Tạp chất (%)'),
                           TextField(
-                            controller: donGiaController,
-                            keyboardType: TextInputType.number,
-                            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                            onChanged: (_) => setState(() {}),
-                            decoration: _dec('38000'),
+                            controller: doTapController,
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                            onChanged: (_) => _touch(),
+                            decoration: _dec('Vd: 0,5'),
                           ),
                         ],
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 16),
-                if (tongCan > 0) ...[
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF5F4EF),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: graphite),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text('KẾT QUẢ TÍNH THEO BAREM KETT II',
-                            style: TextStyle(color: muted, fontSize: 9, fontWeight: FontWeight.w700, letterSpacing: 1)),
-                        const SizedBox(height: 10),
-                        _calcRow('Khối lượng tịnh (sau bì)', '${khoiLuongTinh.toStringAsFixed(1)} kg'),
-                        if (tyLeTru != null)
-                          _calcRow('Trừ lùi độ ẩm (${doAm.toStringAsFixed(1)}%)', '−${tyLeTru!.toStringAsFixed(2)}%',
-                              highlight: true)
-                        else
-                          _calcRow('Trừ lùi độ ẩm', 'Ngoài bảng tra chuẩn', error: true),
-                        const Divider(color: graphite, height: 16),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            const Text('Khối lượng thực nhận',
-                                style: TextStyle(color: ink, fontSize: 13, fontWeight: FontWeight.w700)),
-                            Text('${khoiLuongThucNhan.toStringAsFixed(1)} kg',
-                                style: const TextStyle(color: forest, fontSize: 16, fontWeight: FontWeight.w800)),
-                          ],
-                        ),
-                        if (donGia > 0) ...[
-                          const SizedBox(height: 6),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              const Text('Thành tiền giao dịch',
-                                  style: TextStyle(color: ink, fontSize: 12, fontWeight: FontWeight.w600)),
-                              Text('${formatCurrency(thanhTien)} đ',
-                                  style: const TextStyle(color: irisGlow, fontSize: 14, fontWeight: FontWeight.w800)),
-                            ],
-                          ),
-                        ],
-                      ],
-                    ),
+                const SizedBox(height: 10),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: sandTint,
+                    borderRadius: BorderRadius.circular(10),
                   ),
+                  child: Row(
+                    children: [
+                      Switch(
+                        value: coDuDi,
+                        activeColor: clayDeep,
+                        onChanged: (v) => setState(() => coDuDi = v),
+                      ),
+                      const Expanded(
+                        child: Text(
+                          'Dư dị / kg trừ thỏa thuận',
+                          style: TextStyle(fontSize: 12, color: ink),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (coDuDi) ...[
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: kgTruThucTeController,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    onChanged: (_) => _touch(),
+                    decoration: _dec('Vd: 50'),
+                  ),
+                ],
+                const SizedBox(height: 14),
+                _label('Đơn giá (đ/kg) *'),
+                TextField(
+                  controller: donGiaController,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  onChanged: (_) => _touch(),
+                  decoration: _dec('Vd: 38000'),
+                ),
+                if (result != null) ...[
+                  const SizedBox(height: 16),
+                  _buildResult(result),
                   const SizedBox(height: 16),
                 ],
                 SizedBox(
@@ -306,9 +383,8 @@ class _WeighingFormState extends State<WeighingForm> {
                   child: FilledButton(
                     onPressed: _save,
                     style: FilledButton.styleFrom(
-                      backgroundColor: forest,
+                      backgroundColor: clayDeep,
                       foregroundColor: surfaceLift,
-                      side: const BorderSide(color: graphite),
                       padding: const EdgeInsets.symmetric(vertical: 14),
                     ),
                     child: const Text('Lưu phiếu cân'),
@@ -322,36 +398,134 @@ class _WeighingFormState extends State<WeighingForm> {
     );
   }
 
-  Widget _calcRow(String label, String value, {bool highlight = false, bool error = false}) => Padding(
+  Widget _buildResult(WeighingCalculationResult r) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: sandTint,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: hairline),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'KẾT QUẢ QUY CHUẨN',
+            style: TextStyle(
+              color: muted,
+              fontSize: 9,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 1,
+            ),
+          ),
+          const SizedBox(height: 10),
+          _calcRow('Khối lượng tịnh', '${r.khoiLuongTinhKg.toStringAsFixed(1)} kg'),
+          if (r.tyLeTruAmChuanPhanTram != null)
+            _calcRow(
+              'Trừ ẩm Kett',
+              '−${r.soKyTruAmChuanKg.toStringAsFixed(1)} kg (${r.tyLeTruAmChuanPhanTram!.toStringAsFixed(2)}%)',
+            )
+          else if (doAm >= 25)
+            _calcRow('Trừ ẩm', 'Ngoài bảng tra', error: true),
+          if (r.tyLeTruTapChuanPhanTram > 0)
+            _calcRow(
+              'Trừ tạp',
+              '−${r.soKyTruTapChuanKg.toStringAsFixed(1)} kg',
+            ),
+          _calcRow(
+            'Kg trừ thực tế',
+            '${r.soKyTruThucTe.toStringAsFixed(1)} kg',
+            highlight: r.coDuDiTruChuan,
+          ),
+          if (r.soKyLoiThemNhoThanQuenKg > 0)
+            _calcRow(
+              'Dư dị (lợi kg)',
+              '+${r.soKyLoiThemNhoThanQuenKg.toStringAsFixed(1)} kg',
+              highlight: true,
+            ),
+          const Divider(color: hairline, height: 16),
+          _calcRow(
+            'Khối lượng thực nhận',
+            '${r.khoiLuongThucNhanKg.toStringAsFixed(1)} kg',
+            bold: true,
+          ),
+          if (donGia > 0)
+            _calcRow(
+              'Thành tiền',
+              '${formatCurrency(r.thanhTien)} đ',
+              bold: true,
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _calcRow(
+    String label,
+    String value, {
+    bool highlight = false,
+    bool error = false,
+    bool bold = false,
+  }) =>
+      Padding(
         padding: const EdgeInsets.symmetric(vertical: 3),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(label, style: const TextStyle(color: muted, fontSize: 11)),
-            Text(value,
-                style: TextStyle(
-                  color: error ? statusRed : highlight ? irisGlow : ink,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                )),
+            Flexible(
+              child: Text(label,
+                  style: const TextStyle(color: muted, fontSize: 11)),
+            ),
+            Text(
+              value,
+              style: TextStyle(
+                color: error
+                    ? statusRed
+                    : bold
+                        ? clayDeep
+                        : highlight
+                            ? olive
+                            : ink,
+                fontSize: bold ? 14 : 11,
+                fontWeight: bold ? FontWeight.w800 : FontWeight.w600,
+              ),
+            ),
           ],
         ),
       );
 
   Widget _label(String text) => Padding(
         padding: const EdgeInsets.only(bottom: 5),
-        child: Text(text, style: const TextStyle(color: ink, fontSize: 11, fontWeight: FontWeight.w600)),
+        child: Text(
+          text,
+          style: const TextStyle(
+            color: ink,
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
       );
 
-  InputDecoration _dec(String hint) => InputDecoration(
+  InputDecoration _dec(String hint, {String? suffix}) => InputDecoration(
         hintText: hint,
         hintStyle: const TextStyle(color: muted, fontSize: 11),
+        suffixText: suffix,
+        suffixStyle: const TextStyle(color: muted, fontSize: 10),
         filled: true,
         fillColor: surfaceLift,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: graphite)),
-        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: graphite)),
-        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: irisGlow)),
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(8),
+          borderSide: const BorderSide(color: hairline),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(8),
+          borderSide: const BorderSide(color: hairline),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(8),
+          borderSide: const BorderSide(color: clay),
+        ),
       );
 }
-

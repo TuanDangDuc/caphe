@@ -1,0 +1,99 @@
+import 'package:flutter/material.dart';
+
+import '../../../theme/app_theme.dart';
+import 'kett_lookup_screen.dart';
+import 'real_price_closure_screen.dart';
+import 'season_settlement_screen.dart';
+import 'weighing_screen.dart';
+
+/// JOB2 hub: màn con từ tab Thu hoạch (JOB1), không có bottom nav riêng.
+class TransactionSaleHubScreen extends StatefulWidget {
+  const TransactionSaleHubScreen({super.key});
+
+  @override
+  State<TransactionSaleHubScreen> createState() =>
+      _TransactionSaleHubScreenState();
+}
+
+class _TransactionSaleHubScreenState extends State<TransactionSaleHubScreen>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabs;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabs = TabController(length: 4, vsync: this);
+  }
+
+  @override
+  void dispose() {
+    _tabs.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: paper,
+      appBar: AppBar(
+        backgroundColor: canvas,
+        foregroundColor: ink,
+        elevation: 0,
+        title: const Text(
+          'Bán & chốt cà',
+          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+        ),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(52),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+            child: Container(
+              height: 44,
+              decoration: BoxDecoration(
+                color: sandTint,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: hairline),
+              ),
+              child: TabBar(
+                controller: _tabs,
+                tabAlignment: TabAlignment.fill,
+                indicator: BoxDecoration(
+                  color: clayDeep,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                indicatorSize: TabBarIndicatorSize.tab,
+                labelColor: surfaceLift,
+                unselectedLabelColor: ink,
+                labelStyle: const TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                ),
+                unselectedLabelStyle: const TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w600,
+                ),
+                labelPadding: EdgeInsets.zero,
+                dividerColor: Colors.transparent,
+                tabs: const [
+                  Tab(text: 'Phiếu cân'),
+                  Tab(text: 'Chốt giá'),
+                  Tab(text: 'Quyết toán'),
+                  Tab(text: 'Tra cứu ẩm'),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+      body: TabBarView(
+        controller: _tabs,
+        children: const [
+          WeighingScreen(isWide: false),
+          RealPriceClosureScreen(),
+          SeasonSettlementScreen(),
+          KettLookupScreen(isWide: false),
+        ],
+      ),
+    );
+  }
+}

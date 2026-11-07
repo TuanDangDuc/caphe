@@ -35,7 +35,7 @@ class _WeighingScreenState extends State<WeighingScreen> {
   Widget build(BuildContext context) {
     final p = widget.isWide ? 32.0 : 18.0;
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F4EF),
+      backgroundColor: paper,
       body: ListView(
         padding: EdgeInsets.fromLTRB(p, 24, p, 30),
         children: [

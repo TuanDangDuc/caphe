@@ -10,10 +10,13 @@ class WeighingTicket {
     this.trongLuongVoBao = 0,
     required this.doAmDoDuoc,
     this.doTapDoDuoc = 0,
+    this.khoiLuongTinhKg = 0,
+    this.soKyTruThucTe = 0,
+    this.coDuDiTruChuan = false,
     required this.khoiLuongThucNhanKg,
     required this.donGiaGiaoDich,
     required this.thanhTien,
-    this.loaiXuLy = 'Cà nhân',
+    this.loaiXuLy = 'KY_GUI',
     required this.ngayCan,
   });
 
@@ -27,6 +30,9 @@ class WeighingTicket {
   final double trongLuongVoBao;
   final double doAmDoDuoc;
   final double doTapDoDuoc;
+  final double khoiLuongTinhKg;
+  final double soKyTruThucTe;
+  final bool coDuDiTruChuan;
   final double khoiLuongThucNhanKg;
   final double donGiaGiaoDich;
   final double thanhTien;
@@ -42,6 +48,9 @@ class WeighingTicket {
         'trongLuongVoBao': trongLuongVoBao,
         'doAmDoDuoc': doAmDoDuoc,
         'doTapDoDuoc': doTapDoDuoc,
+        'khoiLuongTinhKg': khoiLuongTinhKg,
+        'soKyTruThucTe': soKyTruThucTe,
+        'coDuDiTruChuan': coDuDiTruChuan ? 1 : 0,
         'khoiLuongThucNhanKg': khoiLuongThucNhanKg,
         'donGiaGiaoDich': donGiaGiaoDich,
         'thanhTien': thanhTien,

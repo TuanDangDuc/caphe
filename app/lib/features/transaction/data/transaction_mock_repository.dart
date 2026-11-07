@@ -1,6 +1,7 @@
 import 'dart:math';
-import '../models/weighing_ticket.dart';
 import '../models/price_settlement.dart';
+import '../models/season_settlement_snapshot.dart';
+import '../models/weighing_ticket.dart';
 
 class TransactionMockRepository {
   static final List<WeighingTicket> _tickets = [
@@ -15,10 +16,12 @@ class TransactionMockRepository {
       trongLuongVoBao: 0.5,
       doAmDoDuoc: 18.0,
       doTapDoDuoc: 0.5,
+      khoiLuongTinhKg: 1294,
+      soKyTruThucTe: 54,
       khoiLuongThucNhanKg: 1240,
       donGiaGiaoDich: 38000,
       thanhTien: 47120000,
-      loaiXuLy: 'Cà nhân',
+      loaiXuLy: 'KY_GUI',
       ngayCan: DateTime(2025, 10, 31),
     ),
     WeighingTicket(
@@ -30,10 +33,12 @@ class TransactionMockRepository {
       coTruBi: false,
       doAmDoDuoc: 17.5,
       doTapDoDuoc: 0.3,
+      khoiLuongTinhKg: 2800,
+      soKyTruThucTe: 82,
       khoiLuongThucNhanKg: 2680,
       donGiaGiaoDich: 37500,
       thanhTien: 100500000,
-      loaiXuLy: 'Cà tươi',
+      loaiXuLy: 'BAN_NGAY',
       ngayCan: DateTime(2025, 10, 30),
     ),
   ];
@@ -67,11 +72,31 @@ class TransactionMockRepository {
     ),
   ];
 
+  static final List<SeasonSettlementSnapshot> _seasonSettlements = [];
+
   List<WeighingTicket> getTickets() => List.unmodifiable(_tickets);
   List<PriceSettlement> getSettlements() => List.unmodifiable(_settlements);
+  List<SeasonSettlementSnapshot> getSeasonSettlements() =>
+      List.unmodifiable(_seasonSettlements);
+
+  SeasonSettlementSnapshot? getLatestSeasonSettlement() =>
+      _seasonSettlements.isEmpty ? null : _seasonSettlements.first;
+
+  double totalRealizedRevenue() =>
+      _settlements.fold(0.0, (s, x) => s + x.tongTienBan);
+
+  double totalGreenBeanKgSold() => _tickets.fold(
+        0.0,
+        (s, t) => s + t.khoiLuongThucNhanKg,
+      );
 
   void addTicket(WeighingTicket ticket) => _tickets.insert(0, ticket);
-  void addSettlement(PriceSettlement settlement) => _settlements.insert(0, settlement);
+  void addSettlement(PriceSettlement settlement) =>
+      _settlements.insert(0, settlement);
+
+  void saveSeasonSettlement(SeasonSettlementSnapshot snapshot) {
+    _seasonSettlements.insert(0, snapshot);
+  }
 
   void deleteTicket(String id) => _tickets.removeWhere((t) => t.id == id);
   void deleteSettlement(String id) => _settlements.removeWhere((s) => s.id == id);
