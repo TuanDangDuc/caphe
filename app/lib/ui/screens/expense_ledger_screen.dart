@@ -1,3 +1,4 @@
+// Expense ledger screen: full expense history with filter and summary.
 import 'package:flutter/material.dart';
 
 import '../../data/app_scope.dart';
