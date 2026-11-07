@@ -1,3 +1,4 @@
+// Compare screen: side-by-side season comparison with metrics and charts.
 import 'package:flutter/material.dart';
 
 import '../../data/app_scope.dart';
