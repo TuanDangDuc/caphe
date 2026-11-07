@@ -1,3 +1,4 @@
+// Harvest hub screen: manage harvest batches, drying and green bean conversion.
 import 'package:flutter/material.dart';
 
 import '../../data/app_scope.dart';
