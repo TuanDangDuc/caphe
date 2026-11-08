@@ -4,6 +4,7 @@ import 'data/app_scope.dart';
 import 'data/app_store.dart';
 import 'theme/app_theme.dart';
 import 'ui/screens/app_shell.dart';
+import 'features/auth/auth_screen.dart'; // Thêm import màn hình auth
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -34,7 +35,7 @@ class _CapheAppState extends State<CapheApp> {
         title: 'Sổ Cà Phê',
         debugShowCheckedModeBanner: false,
         theme: buildAppTheme(),
-        home: const AppShell(),
+        home: const AuthScreen(), // Đổi thành AuthScreen để hiện màn hình đăng nhập đầu tiên
       ),
     );
   }

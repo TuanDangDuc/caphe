@@ -9,6 +9,7 @@ import 'garden_screen.dart';
 import 'harvest_form_screen.dart';
 import 'harvest_hub_screen.dart';
 import 'home_screen.dart';
+import '../../features/partner/partner.dart';
 import 'settings_screen.dart';
 import 'yield_screen.dart';
 
@@ -29,6 +30,7 @@ class _AppShellState extends State<AppShell> {
         'Thu hoạch', Icons.agriculture_outlined, Icons.agriculture_rounded),
     _Destination(
         'So sánh', Icons.compare_arrows_rounded, Icons.compare_arrows_rounded),
+    _Destination('Đối tác & Ký gửi', Icons.handshake_outlined, Icons.handshake_rounded),
     _Destination('Cài đặt', Icons.settings_outlined, Icons.settings_rounded),
   ];
 
@@ -48,8 +50,7 @@ class _AppShellState extends State<AppShell> {
     if (action == null || !mounted) return;
     await action.open(context);
   }
-
-  @override
+@override
   Widget build(BuildContext context) {
     final store = AppScope.of(context);
     return LayoutBuilder(
@@ -60,6 +61,7 @@ class _AppShellState extends State<AppShell> {
           const GardenScreen(),
           const HarvestHubScreen(),
           const CompareScreen(showBack: false),
+          PartnerHubScreen(isWide: wide),
           const SettingsScreen(),
         ];
         final content = IndexedStack(index: index, children: pages);
@@ -91,7 +93,7 @@ class _AppShellState extends State<AppShell> {
             ),
           );
         }
-        return Scaffold(
+return Scaffold(
           body: SafeArea(bottom: false, child: content),
           floatingActionButton: FloatingActionButton.small(
             onPressed: _openQuickAdd,
@@ -180,7 +182,6 @@ class _BottomBar extends StatelessWidget {
     );
   }
 }
-
 class _Rail extends StatelessWidget {
   const _Rail({
     required this.destinations,
@@ -266,7 +267,7 @@ class _Rail extends StatelessWidget {
                             fontSize: 12,
                             fontWeight: selected == i
                                 ? FontWeight.w700
-                                : FontWeight.w500,
+: FontWeight.w500,
                             color: selected == i ? clayDeep : ink,
                           ),
                         ),
@@ -347,7 +348,6 @@ class _Rail extends StatelessWidget {
     );
   }
 }
-
 class BrandBadge extends StatelessWidget {
   const BrandBadge({super.key, this.size = 36});
 
@@ -441,7 +441,7 @@ class _QuickAddSheet extends StatelessWidget {
                         width: 38,
                         height: 38,
                         decoration: BoxDecoration(
-                          color: claySoft,
+color: claySoft,
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: Icon(action.icon, size: 19, color: clayDeep),

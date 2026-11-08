@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../models/virtual_consignment.dart';
+import '../../../services/pricing_simulation_service.dart';
 import '../../../theme/app_theme.dart';
 import '../../../utils/formatters.dart';
 
@@ -22,7 +23,6 @@ class _ConsignmentLedgerScreenState extends State<ConsignmentLedgerScreen> {
   final _searchController = TextEditingController();
   String _searchQuery = '';
 
-  // Dữ liệu mẫu Sổ ký gửi ảo (Quản lý 1 chiều cho nông hộ không có kho riêng)
   final List<VirtualConsignment> _consignments = [
     const VirtualConsignment(
       id: 'KG-081',
@@ -52,8 +52,194 @@ class _ConsignmentLedgerScreenState extends State<ConsignmentLedgerScreen> {
     _searchController.dispose();
     super.dispose();
   }
+void _showSimulationBottomSheet(VirtualConsignment item) {
+    final priceController = TextEditingController(text: '115000');
+    final weightController = TextEditingController(text: item.weightKg.toStringAsFixed(0));
+    PriceSimulationResult? simulationResult;
 
-  @override
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: surfaceLift,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            return Padding(
+              padding: EdgeInsets.only(
+                left: 20,
+                right: 20,
+                top: 20,
+                bottom: MediaQuery.of(context).viewInsets.bottom + 20,
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'CHỐT GIÁ THỬ',
+                              style: TextStyle(
+                                color: forest,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.5,
+                              ),
+                            ),
+                            Text(
+                              item.dealer,
+                              style: const TextStyle(
+                                color: ink,
+                                fontSize: 18,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ],
+                        ),
+                        IconButton(
+                          onPressed: () => Navigator.pop(context),
+                          icon: const Icon(Icons.close_rounded, color: muted),
+                        ),
+                      ],
+                    ),
+                    const Divider(height: 24, color: graphite),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: weightController,
+                            keyboardType: TextInputType.number,
+                            decoration: InputDecoration(
+                              labelText: 'Khối lượng chốt (kg)',
+                              filled: true,
+                              fillColor: canvas,
+border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: TextField(
+                            controller: priceController,
+                            keyboardType: TextInputType.number,
+                            decoration: InputDecoration(
+                              labelText: 'Đơn giá chốt (đ/kg)',
+                              filled: true,
+                              fillColor: canvas,
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        onPressed: () {
+                          final w = double.tryParse(weightController.text) ?? 0.0;
+                          final p = double.tryParse(priceController.text) ?? 0.0;
+                          const service = PricingSimulationService();
+                          setModalState(() {
+                            simulationResult = service.simulatePriceClosure(
+                              khoiLuongTonHienTaiKg: item.weightKg,
+                              khoiLuongChotKg: w,
+                              donGiaDaiLyChot: p,
+                            );
+                          });
+                        },
+                        icon: const Icon(Icons.calculate_rounded),
+                        label: const Text(
+                          'Tính Toán Mô Phỏng',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: forest,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (simulationResult != null) ...[
+                      const SizedBox(height: 20),
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFBF8F2),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: gold.withOpacity(0.5)),
+                        ),
+child: Column(
+                          children: [
+                            _resultRow(
+                              'Tổng tiền bán cà phê:',
+                              '${formatCurrency(simulationResult!.tongTienBan)} đ',
+                              isBold: true,
+                            ),
+                            const SizedBox(height: 6),
+                            _resultRow(
+                              'Khối lượng còn tồn kho:',
+                              '${formatQuantity(simulationResult!.khoiLuongTonConLaiKg)} kg',
+                            ),
+                            const Divider(height: 16, color: graphite),
+                            _resultRow(
+                              'DỰ KIẾN THỰC LĨNH:',
+                              '${formatCurrency(simulationResult!.tienThucLinh)} đ',
+                              color: forest,
+                              isBold: true,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _resultRow(String label, String value, {Color? color, bool isBold = false}) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            color: color ?? ink,
+            fontSize: 13,
+            fontWeight: isBold ? FontWeight.w700 : FontWeight.w500,
+          ),
+        ),
+        Text(
+          value,
+          style: TextStyle(
+            color: color ?? ink,
+            fontSize: isBold ? 15 : 13,
+            fontWeight: isBold ? FontWeight.w800 : FontWeight.w600,
+          ),
+        ),
+      ],
+    );
+  }
+@override
   Widget build(BuildContext context) {
     final padding = widget.isWide ? 32.0 : 16.0;
     final filtered = _consignments.where((c) {
@@ -69,7 +255,6 @@ class _ConsignmentLedgerScreenState extends State<ConsignmentLedgerScreen> {
     return ListView(
       padding: EdgeInsets.fromLTRB(padding, 20, padding, 32),
       children: [
-        // Tiêu đề & Giải thích nghiệp vụ
         Row(
           children: [
             Expanded(
@@ -112,8 +297,6 @@ class _ConsignmentLedgerScreenState extends State<ConsignmentLedgerScreen> {
           ],
         ),
         const SizedBox(height: 18),
-
-        // 3 Thẻ thống kê nhanh
         Wrap(
           spacing: 12,
           runSpacing: 12,
@@ -135,7 +318,7 @@ class _ConsignmentLedgerScreenState extends State<ConsignmentLedgerScreen> {
               width: widget.isWide ? 210 : double.infinity,
             ),
             _summaryCard(
-              label: 'ĐẠI LÝ ĐANG GỬI',
+label: 'ĐẠI LÝ ĐANG GỬI',
               value: '$dealerCount đại lý',
               subtitle: 'Điểm gửi quen thuộc',
               icon: Icons.storefront_outlined,
@@ -145,8 +328,6 @@ class _ConsignmentLedgerScreenState extends State<ConsignmentLedgerScreen> {
           ],
         ),
         const SizedBox(height: 20),
-
-        // Thanh tìm kiếm
         TextField(
           controller: _searchController,
           onChanged: (val) => setState(() => _searchQuery = val.trim()),
@@ -172,8 +353,6 @@ class _ConsignmentLedgerScreenState extends State<ConsignmentLedgerScreen> {
           ),
         ),
         const SizedBox(height: 16),
-
-        // Danh sách các lô cà gửi kho
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
@@ -192,7 +371,6 @@ class _ConsignmentLedgerScreenState extends State<ConsignmentLedgerScreen> {
           ],
         ),
         const SizedBox(height: 10),
-
         if (filtered.isEmpty)
           Container(
             padding: const EdgeInsets.all(32),
@@ -215,14 +393,13 @@ class _ConsignmentLedgerScreenState extends State<ConsignmentLedgerScreen> {
           )
         else
           ...filtered.map((item) => _consignmentCard(item)),
-
         const SizedBox(height: 16),
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: const Color(0xFFFBF8F2),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: gold.withOpacity(0.4)),
+border: Border.all(color: gold.withOpacity(0.4)),
           ),
           child: const Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -241,8 +418,7 @@ class _ConsignmentLedgerScreenState extends State<ConsignmentLedgerScreen> {
       ],
     );
   }
-
-  Widget _summaryCard({
+Widget _summaryCard({
     required String label,
     required String value,
     required String subtitle,
@@ -340,7 +516,7 @@ class _ConsignmentLedgerScreenState extends State<ConsignmentLedgerScreen> {
                   item.dealer,
                   style: const TextStyle(
                     color: ink,
-                    fontSize: 15,
+fontSize: 15,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -385,21 +561,26 @@ class _ConsignmentLedgerScreenState extends State<ConsignmentLedgerScreen> {
                   ],
                 ),
               ),
-              if (widget.onOpenSimulation != null)
-                FilledButton.icon(
-                  onPressed: () => widget.onOpenSimulation!(item),
-                  icon: const Icon(Icons.calculate_outlined, size: 18),
-                  label: const Text(
-                    'Chốt giá thử',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
-                  ),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: forest,
-                    foregroundColor: surfaceLift,
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  ),
+              FilledButton.icon(
+                onPressed: () {
+                  if (widget.onOpenSimulation != null) {
+                    widget.onOpenSimulation!(item);
+                  } else {
+                    _showSimulationBottomSheet(item);
+                  }
+                },
+                icon: const Icon(Icons.calculate_outlined, size: 18),
+                label: const Text(
+                  'Chốt giá thử',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
                 ),
+                style: FilledButton.styleFrom(
+                  backgroundColor: forest,
+                  foregroundColor: surfaceLift,
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                ),
+              ),
             ],
           ),
           if (item.note.isNotEmpty) ...[
@@ -414,7 +595,7 @@ class _ConsignmentLedgerScreenState extends State<ConsignmentLedgerScreen> {
               child: Text(
                 'Ghi chú: ${item.note}',
                 style: const TextStyle(color: muted, fontSize: 12),
-              ),
+),
             ),
           ],
         ],
@@ -422,4 +603,3 @@ class _ConsignmentLedgerScreenState extends State<ConsignmentLedgerScreen> {
     );
   }
 }
-

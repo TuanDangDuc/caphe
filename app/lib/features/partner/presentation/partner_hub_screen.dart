@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../theme/app_theme.dart';
 import 'advance_screen.dart';
 import 'dealer_screen.dart';
+import 'consignment_ledger_screen.dart'; // import thêm màn hình sổ ký gửi ảo
 
 class PartnerHubScreen extends StatefulWidget {
   const PartnerHubScreen({super.key, required this.isWide, this.initialTab = 0});
@@ -18,7 +19,8 @@ class _PartnerHubScreenState extends State<PartnerHubScreen> with SingleTickerPr
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this, initialIndex: widget.initialTab);
+    // Tăng số lượng tab lên 3 để chứa thêm Sổ ký gửi ảo
+    _tabController = TabController(length: 3, vsync: this, initialIndex: widget.initialTab);
   }
 
   @override
@@ -59,9 +61,9 @@ class _PartnerHubScreenState extends State<PartnerHubScreen> with SingleTickerPr
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.account_balance_wallet_rounded, size: 18),
-                      SizedBox(width: 8),
-                      Text('Sổ khoản ứng'),
+                      Icon(Icons.inventory_2_outlined, size: 18),
+                      SizedBox(width: 6),
+                      Text('Sổ ký gửi'),
                     ],
                   ),
                 ),
@@ -70,8 +72,19 @@ class _PartnerHubScreenState extends State<PartnerHubScreen> with SingleTickerPr
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
+                      Icon(Icons.account_balance_wallet_rounded, size: 18),
+                      SizedBox(width: 6),
+                      Text('Sổ khoản ứng'),
+                    ],
+                  ),
+                ),
+                Tab(
+                  iconMargin: EdgeInsets.zero,
+                  child: Row(
+mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
                       Icon(Icons.storefront_rounded, size: 18),
-                      SizedBox(width: 8),
+                      SizedBox(width: 6),
                       Text('Danh bạ đại lý'),
                     ],
                   ),
@@ -84,6 +97,7 @@ class _PartnerHubScreenState extends State<PartnerHubScreen> with SingleTickerPr
           child: TabBarView(
             controller: _tabController,
             children: [
+              ConsignmentLedgerScreen(isWide: widget.isWide),
               AdvanceScreen(isWide: widget.isWide),
               DealerScreen(isWide: widget.isWide),
             ],
@@ -93,4 +107,3 @@ class _PartnerHubScreenState extends State<PartnerHubScreen> with SingleTickerPr
     );
   }
 }
-
