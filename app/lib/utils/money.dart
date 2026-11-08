@@ -16,8 +16,9 @@ String formatDong(num value) => '${formatVnd(value)} đ';
 
 /// 12480 -> "12.480", 12480.5 -> "12.480,5"
 String formatKg(double value) {
-  if ((value - value.roundToDouble()).abs() < 0.05)
+  if ((value - value.roundToDouble()).abs() < 0.05) {
     return _group(value.round());
+  }
   return formatVnd(value.floor()).replaceAll('.', '.');
 }
 

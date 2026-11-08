@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import '../../ui/screens/app_shell.dart';
 import 'auth_service.dart';
 
@@ -30,7 +30,7 @@ class _AuthScreenState extends State<AuthScreen> {
   Future<void> _handleLogin() async {
     if (_identifierController.text.isEmpty || _passwordController.text.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Vui lòng nhập đầy đủ thông tin!')),
+        const SnackBar(content: Text('Vui l�ng nh?p d?y d? th�ng tin!')),
       );
       return;
     }
@@ -71,7 +71,7 @@ void _showForgotPasswordDialog() {
         backgroundColor: Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Text(
-          'Khôi phục mật khẩu',
+          'Kh�i ph?c m?t kh?u',
           style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: ink),
         ),
         content: Column(
@@ -79,7 +79,7 @@ void _showForgotPasswordDialog() {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'Nhập Email hoặc SĐT đã đăng ký để nhận mã OTP:',
+              'Nh?p Email ho?c S�T d� dang k� d? nh?n m� OTP:',
               style: TextStyle(fontSize: 13, color: muted),
             ),
             const SizedBox(height: 12),
@@ -87,7 +87,7 @@ void _showForgotPasswordDialog() {
               controller: resetController,
               style: const TextStyle(color: ink, fontSize: 14),
               decoration: InputDecoration(
-                hintText: 'Nhập email hoặc SĐT',
+                hintText: 'Nh?p email ho?c S�T',
                 hintStyle: const TextStyle(color: muted, fontSize: 13),
                 filled: true,
                 fillColor: surfaceLift,
@@ -97,7 +97,7 @@ void _showForgotPasswordDialog() {
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(10),
-                  borderSide: BorderSide(color: muted.withOpacity(0.3)),
+                  borderSide: BorderSide(color: muted.withValues(alpha: 0.3)),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(10),
@@ -111,7 +111,7 @@ void _showForgotPasswordDialog() {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Hủy', style: TextStyle(color: muted, fontWeight: FontWeight.w600)),
+            child: const Text('H?y', style: TextStyle(color: muted, fontWeight: FontWeight.w600)),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
@@ -123,10 +123,10 @@ void _showForgotPasswordDialog() {
               if (resetController.text.isEmpty) return;
               Navigator.pop(ctx);
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Đã gửi mã xác minh OTP về thiết bị của bạn!')),
+                const SnackBar(content: Text('�� g?i m� x�c minh OTP v? thi?t b? c?a b?n!')),
               );
             },
-            child: const Text('Gửi mã OTP', style: TextStyle(fontWeight: FontWeight.bold)),
+            child: const Text('G?i m� OTP', style: TextStyle(fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -143,7 +143,7 @@ showDialog(
         backgroundColor: Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Text(
-          'Tạo tài khoản nông hộ',
+          'T?o t�i kho?n n�ng h?',
           style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: ink),
         ),
         content: SingleChildScrollView(
@@ -154,14 +154,14 @@ showDialog(
                 controller: nameCtrl,
                 style: const TextStyle(color: ink, fontSize: 14),
                 decoration: InputDecoration(
-                  labelText: 'Họ và tên',
+                  labelText: 'H? v� t�n',
                   labelStyle: const TextStyle(color: muted),
                   filled: true,
                   fillColor: surfaceLift,
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
-                    borderSide: BorderSide(color: muted.withOpacity(0.3)),
+                    borderSide: BorderSide(color: muted.withValues(alpha: 0.3)),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
@@ -175,14 +175,14 @@ showDialog(
                 controller: idCtrl,
                 style: const TextStyle(color: ink, fontSize: 14),
                 decoration: InputDecoration(
-                  labelText: 'Email hoặc Số điện thoại',
+                  labelText: 'Email ho?c S? di?n tho?i',
                   labelStyle: const TextStyle(color: muted),
                   filled: true,
                   fillColor: surfaceLift,
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
-                    borderSide: BorderSide(color: muted.withOpacity(0.3)),
+                    borderSide: BorderSide(color: muted.withValues(alpha: 0.3)),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
@@ -197,14 +197,14 @@ showDialog(
                 obscureText: true,
                 style: const TextStyle(color: ink, fontSize: 14),
                 decoration: InputDecoration(
-                  labelText: 'Mật khẩu',
+                  labelText: 'M?t kh?u',
                   labelStyle: const TextStyle(color: muted),
                   filled: true,
                   fillColor: surfaceLift,
 border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
-                    borderSide: BorderSide(color: muted.withOpacity(0.3)),
+                    borderSide: BorderSide(color: muted.withValues(alpha: 0.3)),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
@@ -219,7 +219,7 @@ border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Hủy', style: TextStyle(color: muted, fontWeight: FontWeight.w600)),
+            child: const Text('H?y', style: TextStyle(color: muted, fontWeight: FontWeight.w600)),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
@@ -231,10 +231,10 @@ border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
               if (idCtrl.text.isEmpty || passCtrl.text.isEmpty) return;
               Navigator.pop(ctx);
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Đăng ký tài khoản thành công! Vui lòng đăng nhập.')),
+                const SnackBar(content: Text('�ang k� t�i kho?n th�nh c�ng! Vui l�ng dang nh?p.')),
               );
             },
-            child: const Text('Đăng ký', style: TextStyle(fontWeight: FontWeight.bold)),
+            child: const Text('�ang k�', style: TextStyle(fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -255,7 +255,7 @@ border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
               borderRadius: BorderRadius.circular(16),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.05),
+                  color: Colors.black.withValues(alpha: 0.05),
                   blurRadius: 10,
                   offset: const Offset(0, 4),
                 ),
@@ -271,7 +271,7 @@ border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                 const SizedBox(height: 16),
                 const Center(
                   child: Text(
-                    'Sổ Cà Phê',
+                    'S? C� Ph�',
                     style: TextStyle(
                       fontSize: 22,
                       fontWeight: FontWeight.w700,
@@ -281,20 +281,20 @@ border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                 ),
                 const Center(
                   child: Text(
-                    'Đăng nhập hệ thống nông hộ',
+                    '�ang nh?p h? th?ng n�ng h?',
                     style: TextStyle(fontSize: 12, color: muted),
                   ),
                 ),
                 const SizedBox(height: 24),
                 const Text(
-                  'Email hoặc Số điện thoại',
+                  'Email ho?c S? di?n tho?i',
                   style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: ink),
                 ),
                 const SizedBox(height: 6),
                 TextField(
                   controller: _identifierController,
                   decoration: InputDecoration(
-                    hintText: 'Nhập email hoặc SĐT của bạn',
+                    hintText: 'Nh?p email ho?c S�T c?a b?n',
                     hintStyle: const TextStyle(fontSize: 13, color: muted),
                     prefixIcon: const Icon(Icons.person_outline_rounded, size: 20),
                     border: OutlineInputBorder(
@@ -305,7 +305,7 @@ border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                 ),
                 const SizedBox(height: 16),
                 const Text(
-                  'Mật khẩu',
+                  'M?t kh?u',
                   style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: ink),
                 ),
                 const SizedBox(height: 6),
@@ -313,7 +313,7 @@ border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                   controller: _passwordController,
                   obscureText: _obscurePassword,
                   decoration: InputDecoration(
-                    hintText: 'Nhập mật khẩu',
+                    hintText: 'Nh?p m?t kh?u',
 hintStyle: const TextStyle(fontSize: 13, color: muted),
                     prefixIcon: const Icon(Icons.lock_outline_rounded, size: 20),
                     suffixIcon: IconButton(
@@ -345,7 +345,7 @@ hintStyle: const TextStyle(fontSize: 13, color: muted),
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
                     child: const Text(
-                      'Quên mật khẩu?',
+                      'Qu�n m?t kh?u?',
                       style: TextStyle(fontSize: 12, color: clayDeep, fontWeight: FontWeight.w600),
                     ),
                   ),
@@ -370,7 +370,7 @@ hintStyle: const TextStyle(fontSize: 13, color: muted),
                             child: CircularProgressIndicator(strokeWidth: 2, color: surfaceLift),
                           )
                         : const Text(
-                            'Đăng nhập',
+                            '�ang nh?p',
                             style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
                           ),
                   ),
@@ -380,13 +380,13 @@ hintStyle: const TextStyle(fontSize: 13, color: muted),
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     const Text(
-                      'Chưa có tài khoản? ',
+                      'Chua c� t�i kho?n? ',
 style: TextStyle(fontSize: 12, color: muted),
                     ),
                     GestureDetector(
                       onTap: _showRegisterDialog,
                       child: const Text(
-                        'Đăng ký ngay',
+                        '�ang k� ngay',
                         style: TextStyle(
                           fontSize: 12,
                           color: clayDeep,
@@ -404,3 +404,4 @@ style: TextStyle(fontSize: 12, color: muted),
     );
   }
 }
+

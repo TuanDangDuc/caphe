@@ -233,3 +233,4 @@ class _CreateRecordSheetState extends State<CreateRecordSheet> {
   IconData _iconForPage(int pageIndex) => destinations[pageIndex].selectedIcon;
 }
 
+

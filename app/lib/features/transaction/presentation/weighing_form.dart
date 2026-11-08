@@ -190,8 +190,7 @@ class _WeighingFormState extends State<WeighingForm> {
                   decoration: _dec(''),
                   items: loaiOptions.entries
                       .map(
-                        (e) => DropdownMenuItem(
-                          value: e.key,
+                        (e) => DropdownMenuItem(value: e.key,
                           child: Text(e.value),
                         ),
                       )
@@ -221,7 +220,7 @@ class _WeighingFormState extends State<WeighingForm> {
                     children: [
                       Switch(
                         value: coTruBi,
-                        activeColor: clayDeep,
+                        activeThumbColor: clayDeep,
                         onChanged: (v) => setState(() => coTruBi = v),
                       ),
                       const Expanded(
@@ -342,7 +341,7 @@ class _WeighingFormState extends State<WeighingForm> {
                     children: [
                       Switch(
                         value: coDuDi,
-                        activeColor: clayDeep,
+                        activeThumbColor: clayDeep,
                         onChanged: (v) => setState(() => coDuDi = v),
                       ),
                       const Expanded(
@@ -529,3 +528,4 @@ class _WeighingFormState extends State<WeighingForm> {
         ),
       );
 }
+
