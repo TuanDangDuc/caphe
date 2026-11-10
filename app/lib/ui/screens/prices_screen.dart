@@ -1,11 +1,12 @@
-// Prices screen: regional coffee price reference updated daily.
+// Prices screen: giá cà phê tham khảo lấy từ API (mock hoặc Spring Boot),
+// kèm màn xem chi tiết từng nguồn.
 import 'package:flutter/material.dart';
 
-import '../../data/app_scope.dart';
-import '../../data/app_store.dart';
+import '../../services/api/coffee_price_api.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/money.dart';
 import '../widgets/ui_kit.dart';
+import 'price_detail_screen.dart';
 
 class PricesScreen extends StatefulWidget {
   const PricesScreen({super.key});
@@ -15,73 +16,91 @@ class PricesScreen extends StatefulWidget {
 }
 
 class _PricesScreenState extends State<PricesScreen> {
-  int tab = 0;
-  static const _groups = ['Cà nhân', 'Quả khô', 'Cà tươi'];
+  late Future<List<CoffeePriceSource>> future;
+
+  @override
+  void initState() {
+    super.initState();
+    future = activeCoffeePriceApi.fetchSources();
+  }
+
+  void _reload() {
+    setState(() => future = activeCoffeePriceApi.fetchSources());
+  }
 
   @override
   Widget build(BuildContext context) {
-    final store = AppScope.of(context);
-    final filtered = store.prices.where((p) => p.nhom == _groups[tab]).toList();
-
     return Scaffold(
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
-          children: [
-            const PageHead(
-              title: 'Giá cà phê',
-              subtitle: 'Cập nhật 08:30 hôm nay · Nguồn đại lý trong tỉnh',
-            ),
-            const SizedBox(height: 10),
-            PillTabs(
-              tabs: _groups,
-              index: tab,
-              onChanged: (value) => setState(() => tab = value),
-            ),
-            const SizedBox(height: 14),
-            if (filtered.isEmpty)
-              const SurfaceCard(
-                child: EmptyNote(text: 'Chưa có báo giá cho nhóm này.'),
-              )
-            else
-              for (final price in filtered) ...[
-                _PriceCard(price: price),
-                const SizedBox(height: 10),
-              ],
-            const SizedBox(height: 4),
-            const SectionHeader(title: 'Bảng giá tham khảo theo vùng'),
-            SurfaceCard(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              child: Column(
-                children: [
-                  for (var i = 0; i < store.prices.length; i++) ...[
-                    if (i > 0) const Divider(height: 1),
-                    _RegionRow(price: store.prices[i]),
+        child: FutureBuilder<List<CoffeePriceSource>>(
+          future: future,
+          builder: (context, snapshot) {
+            final loading = snapshot.connectionState != ConnectionState.done;
+            final sources = snapshot.data ?? const <CoffeePriceSource>[];
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+              children: [
+                PageHead(
+                  title: 'Giá cà phê',
+                  subtitle: loading
+                      ? 'Đang cập nhật từ nguồn tham khảo…'
+                      : 'Cập nhật ${formatClock(sources.isEmpty ? DateTime.now() : sources.first.updatedAt)} · ${sources.length} nguồn tham khảo',
+                ),
+                const SizedBox(height: 12),
+                if (loading)
+                  const SurfaceCard(
+                    child: Text(
+                      'Đang tải bảng giá…',
+                      style: TextStyle(fontSize: 11, color: muted),
+                    ),
+                  )
+                else if (snapshot.hasError)
+                  SurfaceCard(
+                    child: Column(
+                      children: [
+                        const EmptyNote(
+                          text: 'Không kết nối được nguồn giá tham khảo.',
+                        ),
+                        const SizedBox(height: 8),
+                        GhostAction(label: 'Thử lại', onPressed: _reload),
+                      ],
+                    ),
+                  )
+                else
+                  for (final source in sources) ...[
+                    _SourceCard(source: source),
+                    const SizedBox(height: 10),
                   ],
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-            const InlineNote(
-              text:
-                  'Giá chỉ mang tính tham khảo. Khi chốt bán, nên đối chiếu biên nhận cân và biểu giá của đại lý tại thời điểm giao hàng.',
-              icon: Icons.verified_outlined,
-            ),
-          ],
+                const SizedBox(height: 4),
+                const InlineNote(
+                  text:
+                      'Giá chỉ mang tính tham khảo, tổng hợp từ nguồn công khai. '
+                      'Chạm vào một nguồn để xem chi tiết và diễn biến 14 ngày.',
+                  icon: Icons.verified_outlined,
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
   }
 }
 
-class _PriceCard extends StatelessWidget {
-  const _PriceCard({required this.price});
+class _SourceCard extends StatelessWidget {
+  const _SourceCard({required this.source});
 
-  final BangGia price;
+  final CoffeePriceSource source;
 
   @override
   Widget build(BuildContext context) {
+    final quote = source.mainQuote;
     return SurfaceCard(
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => PriceDetailScreen(source: source),
+        ),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -89,7 +108,7 @@ class _PriceCard extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  price.ten,
+                  source.name,
                   style: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
@@ -97,17 +116,25 @@ class _PriceCard extends StatelessWidget {
                   ),
                 ),
               ),
-              SoftPill(label: price.vung, icon: Icons.place_outlined),
+              SoftPill(
+                label: quote?.region ?? '—',
+                icon: Icons.place_outlined,
+              ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 3),
+          Text(
+            source.description,
+            style: const TextStyle(fontSize: 10, color: muted),
+          ),
+          const SizedBox(height: 9),
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
-                formatVnd(price.gia),
+                quote == null ? '—' : formatVnd(quote.price),
                 style: const TextStyle(
-                  fontSize: 25,
+                  fontSize: 24,
                   fontWeight: FontWeight.w700,
                   color: clayDeep,
                   letterSpacing: -0.6,
@@ -115,37 +142,44 @@ class _PriceCard extends StatelessWidget {
               ),
               const Padding(
                 padding: EdgeInsets.only(bottom: 5, left: 3),
-                child:
-                    Text('đ/kg', style: TextStyle(fontSize: 10, color: muted)),
+                child: Text('đ/kg',
+                    style: TextStyle(fontSize: 10, color: muted)),
               ),
               const SizedBox(width: 8),
-              Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: TrendChip(value: price.thayDoi),
-              ),
+              if (quote != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: TrendChip(value: quote.changePercent),
+                ),
+              const Spacer(),
+              const Icon(Icons.chevron_right_rounded, size: 18, color: graphite),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 9),
           const Divider(height: 1),
-          const SizedBox(height: 10),
+          const SizedBox(height: 9),
           Row(
             children: [
               Expanded(
                 child: _PriceMini(
                   label: 'Mua vào',
-                  value: price.muaVao == null ? '—' : formatVnd(price.muaVao!),
+                  value: quote?.buyPrice == null
+                      ? '—'
+                      : formatVnd(quote!.buyPrice!),
                 ),
               ),
               Expanded(
                 child: _PriceMini(
                   label: 'Bán ra',
-                  value: price.banRa == null ? '—' : formatVnd(price.banRa!),
+                  value: quote?.sellPrice == null
+                      ? '—'
+                      : formatVnd(quote!.sellPrice!),
                 ),
               ),
               Expanded(
                 child: _PriceMini(
                   label: 'Cập nhật',
-                  value: formatDayMonth(price.capNhat),
+                  value: formatClock(source.updatedAt),
                 ),
               ),
             ],
@@ -178,66 +212,6 @@ class _PriceMini extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _RegionRow extends StatelessWidget {
-  const _RegionRow({required this.price});
-
-  final BangGia price;
-
-  @override
-  Widget build(BuildContext context) {
-    final up = price.thayDoi >= 0;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 11),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  price.ten,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: ink,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  '${price.vung} · ${price.nhom}',
-                  style: const TextStyle(fontSize: 10, color: muted),
-                ),
-              ],
-            ),
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                '${formatVnd(price.gia)} đ',
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: ink,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                '${up ? '+' : ''}${formatDecimal(price.thayDoi)}%',
-                style: TextStyle(
-                  fontSize: 9.5,
-                  fontWeight: FontWeight.w600,
-                  color: up ? olive : statusRed,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
     );
   }
 }

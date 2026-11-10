@@ -384,3 +384,4 @@ class _ExpenseRow extends StatelessWidget {
     );
   }
 }
+

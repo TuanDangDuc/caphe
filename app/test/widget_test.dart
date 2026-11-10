@@ -1,4 +1,7 @@
-import 'package:caphe_app/main.dart';
+import 'package:caphe_app/data/app_scope.dart';
+import 'package:caphe_app/data/app_store.dart';
+import 'package:caphe_app/theme/app_theme.dart';
+import 'package:caphe_app/ui/screens/app_shell.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -7,7 +10,17 @@ Future<void> openApp(WidgetTester tester) async {
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
-  await tester.pumpWidget(const CapheApp());
+  // Bỏ qua màn đăng nhập OTP: dựng thẳng shell với dữ liệu đã lưu trong máy.
+  await tester.pumpWidget(
+    AppScope(
+      store: AppStore.seeded(),
+      child: MaterialApp(
+        theme: buildAppTheme(),
+        debugShowCheckedModeBanner: false,
+        home: const AppShell(),
+      ),
+    ),
+  );
   await tester.pumpAndSettle();
 }
 
@@ -27,7 +40,7 @@ Future<void> tapVisible(WidgetTester tester, Finder finder) async {
 }
 
 void main() {
-  testWidgets('garden tracks stages and the ledger adds an expense',
+  testWidgets('home stage card and the garden expense ledger work together',
       (tester) async {
     await openApp(tester);
 
@@ -36,9 +49,11 @@ void main() {
     expect(find.text('284.114.000 đ'), findsOneWidget);
     expect(find.text('205.910.000 đ'), findsOneWidget);
     expect(find.text('+78.204.000 đ'), findsOneWidget);
+    // Giai đoạn canh tác đã chuyển từ tab Vườn về Trang chủ.
+    expect(find.text('Giai đoạn hiện tại · 8/9'), findsOneWidget);
 
     await tapVisible(tester, find.text('Vườn'));
-    expect(find.text('Giai đoạn hiện tại · 8/9'), findsOneWidget);
+    expect(find.text('Chi phí vườn'), findsOneWidget);
     expect(find.text('Tổng chi mùa 2025–2026'), findsOneWidget);
     expect(find.text('205.910.000 đ'), findsOneWidget);
 
@@ -123,10 +138,11 @@ void main() {
     expect(find.text('13.480 kg'), findsOneWidget);
   });
 
-  testWidgets('advances the garden stage after confirmation', (tester) async {
+  testWidgets('advances the farming stage from the home screen',
+      (tester) async {
     await openApp(tester);
 
-    await tapVisible(tester, find.text('Vườn'));
+    expect(find.text('Giai đoạn hiện tại · 8/9'), findsOneWidget);
     await tapVisible(tester, find.text('Chuyển sang Tỉa cành'));
     expect(find.text('Chuyển sang Tỉa cành?'), findsOneWidget);
 
@@ -141,7 +157,7 @@ void main() {
       (tester) async {
     await openApp(tester);
 
-    await tapVisible(tester, find.text('So sánh'));
+    await tapVisible(tester, find.text('So sánh mùa'));
 
     expect(find.text('Chỉ số'), findsOneWidget);
     expect(find.text('12.480'), findsOneWidget);
@@ -169,6 +185,26 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Cách tính quy đổi'), findsOneWidget);
+  });
+
+  testWidgets('opens the season settlement table for past years',
+      (tester) async {
+    await openApp(tester);
+
+    await tapVisible(tester, find.text('Bảng quyết toán mùa'));
+    expect(find.text('Bảng quyết toán mùa'), findsWidgets);
+
+    await tester.scrollUntilVisible(
+      find.text('Quyết toán các năm'),
+      240,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Quyết toán các năm'), findsOneWidget);
+
+    await tester.tap(find.text('Vụ 2023–2024'));
+    await tester.pumpAndSettle();
+    expect(find.text('Chi theo giai đoạn'), findsWidgets);
   });
 
   testWidgets('closes the running season and opens the next one',

@@ -58,6 +58,9 @@ String formatDayMonth(DateTime date) {
 String formatMonthYear(DateTime date) =>
     'Tháng ${date.month.toString().padLeft(2, '0')}/${date.year}';
 
+String formatClock(DateTime date) =>
+    '${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
+
 String formatPercent(num value, {int decimals = 1}) =>
     '${value.toStringAsFixed(decimals).replaceAll('.', ',')}%';
 

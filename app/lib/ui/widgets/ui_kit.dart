@@ -906,41 +906,6 @@ Future<String?> showSeasonSheet(
   );
 }
 
-class DemoSourceBar extends StatelessWidget {
-  const DemoSourceBar({super.key, this.trailing = 'Minh họa'});
-
-  final String trailing;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
-      color: sandTint,
-      child: Row(
-        children: [
-          const Icon(Icons.wifi_off_rounded, size: 12, color: muted),
-          const SizedBox(width: 6),
-          const Expanded(
-            child: Text(
-              'Nguồn tuyến · Dữ liệu trên thiết bị',
-              style: TextStyle(fontSize: 9.5, color: muted),
-            ),
-          ),
-          Text(
-            trailing,
-            style: const TextStyle(
-              fontSize: 9.5,
-              color: muted,
-              fontStyle: FontStyle.italic,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class CompactSelect extends StatelessWidget {
   const CompactSelect({
     super.key,

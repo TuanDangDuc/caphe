@@ -54,7 +54,7 @@ class DashboardScreen extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
-                      color: forest.withOpacity(0.08),
+                      color: forest.withValues(alpha: 0.08),
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
@@ -212,7 +212,7 @@ class _HeroFinancialCards extends StatelessWidget {
         border: Border.all(color: graphite),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.03),
+            color: Colors.black.withValues(alpha: 0.03),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -296,8 +296,8 @@ class _HeroFinancialCards extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
             decoration: BoxDecoration(
               color: netProfit >= 0
-                  ? forest.withOpacity(0.07)
-                  : statusRed.withOpacity(0.07),
+                  ? forest.withValues(alpha: 0.07)
+                  : statusRed.withValues(alpha: 0.07),
               borderRadius: const BorderRadius.only(
                 bottomLeft: Radius.circular(15),
                 bottomRight: Radius.circular(15),
@@ -367,7 +367,7 @@ class _FinancialItem extends StatelessWidget {
             width: 44,
             height: 44,
             decoration: BoxDecoration(
-              color: accentColor.withOpacity(0.12),
+              color: accentColor.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(10),
             ),
             child: Icon(icon, color: accentColor, size: 24),
@@ -496,7 +496,7 @@ class _QuickActionGrid extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: action.color.withOpacity(0.25)),
+                    border: Border.all(color: action.color.withValues(alpha: 0.25)),
                   ),
                   child: Row(
                     children: [
@@ -504,7 +504,7 @@ class _QuickActionGrid extends StatelessWidget {
                         width: 40,
                         height: 40,
                         decoration: BoxDecoration(
-                          color: action.color.withOpacity(0.15),
+                          color: action.color.withValues(alpha: 0.15),
                           shape: BoxShape.circle,
                         ),
                         child: Icon(action.icon, color: action.color, size: 22),
@@ -602,9 +602,9 @@ class _FeaturedSeasonCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: forest.withOpacity(0.1),
+                  color: forest.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: forest.withOpacity(0.3)),
+                  border: Border.all(color: forest.withValues(alpha: 0.3)),
                 ),
                 child: const Row(
                   children: [
@@ -1009,7 +1009,7 @@ class _ActivityRow extends StatelessWidget {
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                color: tone.withOpacity(0.12),
+                color: tone.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Icon(icon, size: 20, color: tone),
@@ -1058,3 +1058,4 @@ class _ActivityRow extends StatelessWidget {
     );
   }
 }
+
