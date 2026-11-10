@@ -282,7 +282,7 @@ class _ExpenseTile extends StatelessWidget {
             width: 36,
             height: 36,
             decoration: BoxDecoration(
-              color: graphite.withOpacity(.5),
+              color: graphite.withValues(alpha: .5),
               borderRadius: BorderRadius.circular(8),
             ),
             child: Icon(icon, size: 17, color: forest),
@@ -312,3 +312,4 @@ class _ExpenseTile extends StatelessWidget {
     );
   }
 }
+

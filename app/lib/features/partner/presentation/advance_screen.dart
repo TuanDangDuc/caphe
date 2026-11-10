@@ -615,9 +615,7 @@ class _AdvanceLoanCard extends StatelessWidget {
               decoration: BoxDecoration(
                 color: const Color(0xFFFFF3E0),
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: gold.withValues(alpha: 0.4),
-                ),
+                border: Border.all(color: gold.withValues(alpha: .4)),
               ),
               child: Row(
                 children: [
@@ -697,3 +695,4 @@ style: const TextStyle(
     );
   }
 }
+

@@ -189,3 +189,4 @@ class _ExpenseFormState extends State<ExpenseForm> {
         focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: irisGlow)),
       );
 }
+

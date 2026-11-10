@@ -234,3 +234,4 @@ class _CropSeasonFormState extends State<CropSeasonForm> {
         focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: irisGlow)),
       );
 }
+

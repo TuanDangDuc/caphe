@@ -116,7 +116,7 @@ class _KettLookupScreenState extends State<KettLookupScreen> {
                     decoration: BoxDecoration(
                       color: const Color(0xFFE8F5E9),
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: forestLight.withOpacity(.5)),
+                      border: Border.all(color: forestLight.withValues(alpha: .5)),
                     ),
                     child: Row(
                       children: [
@@ -142,9 +142,9 @@ class _KettLookupScreenState extends State<KettLookupScreen> {
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: statusRed.withOpacity(.08),
+                      color: statusRed.withValues(alpha: .08),
                       borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: statusRed.withOpacity(.3)),
+                      border: Border.all(color: statusRed.withValues(alpha: .3)),
                     ),
                     child: Row(
                       children: [
@@ -179,7 +179,7 @@ class _KettLookupScreenState extends State<KettLookupScreen> {
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: DataTable(
-                    headingRowColor: WidgetStatePropertyAll(forestLight.withOpacity(.35)),
+                    headingRowColor: WidgetStatePropertyAll(forestLight.withValues(alpha: .35)),
                     columnSpacing: 14,
                     dataRowMinHeight: 34,
                     dataRowMaxHeight: 34,
@@ -203,7 +203,7 @@ class _KettLookupScreenState extends State<KettLookupScreen> {
                           entry.key.toString() == doAmController.text.trim().split('.').first;
                       return DataRow(
                         color: WidgetStatePropertyAll(
-                          isSelectedRow ? forestLight.withOpacity(.2) : Colors.transparent,
+                          isSelectedRow ? forestLight.withValues(alpha: .2) : Colors.transparent,
                         ),
                         cells: [
                           DataCell(Text('${entry.key}%',
@@ -233,4 +233,5 @@ class _KettLookupScreenState extends State<KettLookupScreen> {
     );
   }
 }
+
 

@@ -138,7 +138,7 @@ class _SeasonCard extends StatelessWidget {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: forestLight.withOpacity(.2),
+                  color: forestLight.withValues(alpha: .2),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: const Icon(Icons.grass_rounded, color: forest, size: 20),
@@ -232,3 +232,4 @@ class _SeasonCard extends StatelessWidget {
         ],
       );
 }
+

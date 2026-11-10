@@ -193,7 +193,7 @@ class _TicketCard extends StatelessWidget {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: forestLight.withOpacity(.2),
+                  color: forestLight.withValues(alpha: .2),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: const Icon(Icons.scale_rounded, color: forest, size: 20),
@@ -259,4 +259,5 @@ class _TicketCard extends StatelessWidget {
         ],
       );
 }
+
 
