@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
+
 import '../../../theme/app_theme.dart';
 import '../../../utils/formatters.dart';
+import '../data/partner_api_service.dart';
 import '../data/partner_mock_repository.dart';
 import '../models/dealer.dart';
 import 'dealer_form.dart';
 
 class DealerScreen extends StatefulWidget {
   const DealerScreen({super.key, required this.isWide});
+
   final bool isWide;
 
   @override
@@ -14,64 +17,213 @@ class DealerScreen extends StatefulWidget {
 }
 
 class _DealerScreenState extends State<DealerScreen> {
-  List<Dealer> get _dealers => partnerRepo.getDealers();
+  final PartnerApiService _apiService = PartnerApiService();
 
-  Future<void> _openForm() async {
+  List<Dealer> _dealers = [];
+  bool _isLoading = true;
+  String? _errorMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadDealers();
+  }
+
+  Future<void> _loadDealers() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final dealers = await _apiService.getDealers();
+
+      if (!mounted) return;
+
+      setState(() {
+        _dealers = dealers;
+        _isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _errorMessage = e.toString();
+        _isLoading = false;
+      });
+    }
+  }
+
+  Future<void> _openForm({Dealer? initial}) async {
     final result = await showModalBottomSheet<Dealer>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => const DealerForm(),
+      builder: (_) => DealerForm(initial: initial),
     );
-    if (result != null) {
-      setState(() => partnerRepo.addDealer(result));
+
+    if (result == null || !mounted) return;
+
+    try {
+      if (initial == null) {
+        await _apiService.createDealer(result);
+      } else {
+        await _apiService.updateDealer(result);
+      }
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            initial == null
+                ? 'Thêm đại lý thành công!'
+                : 'Cập nhật đại lý thành công!',
+          ),
+        ),
+      );
+
+      await _loadDealers();
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Không thể lưu đại lý: $e',
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<void> _deleteDealer(Dealer dealer) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Xác nhận xóa'),
+        content: Text(
+          'Bạn có chắc muốn xóa đại lý "${dealer.tenDaiLy}" không?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.pop(dialogContext, false);
+            },
+            child: const Text('Hủy'),
+          ),
+          FilledButton(
+            onPressed: () {
+              Navigator.pop(dialogContext, true);
+            },
+            style: FilledButton.styleFrom(
+              backgroundColor: Colors.red,
+            ),
+child: const Text('Xóa'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    try {
+      await _apiService.deleteDealer(dealer.id);
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Xóa đại lý thành công!'),
+        ),
+      );
+
+      await _loadDealers();
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Không thể xóa đại lý: $e'),
+        ),
+      );
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final p = widget.isWide ? 32.0 : 18.0;
+
     return Scaffold(
       backgroundColor: const Color(0xFFF5F4EF),
       body: ListView(
         padding: EdgeInsets.fromLTRB(p, 24, p, 30),
         children: [
           if (widget.isWide) ...[
-            const Text('ĐỐI TÁC',
-                style: TextStyle(color: muted, fontSize: 9, fontWeight: FontWeight.w700, letterSpacing: 1.1)),
+            const Text(
+              'ĐỐI TÁC',
+              style: TextStyle(
+                color: muted,
+                fontSize: 9,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 1.1,
+              ),
+            ),
             const SizedBox(height: 6),
             Row(
               children: [
                 const Expanded(
-                  child: Text('Danh sách đại lý',
-                      style: TextStyle(color: forest, fontSize: 24, fontWeight: FontWeight.w800)),
+                  child: Text(
+                    'Danh sách đại lý',
+                    style: TextStyle(
+                      color: forest,
+                      fontSize: 24,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
                 ),
                 FilledButton.icon(
-                  onPressed: _openForm,
+                  onPressed: () => _openForm(),
                   icon: const Icon(Icons.add_rounded, size: 18),
                   label: const Text('Thêm đại lý'),
                   style: FilledButton.styleFrom(
                     backgroundColor: forest,
                     foregroundColor: surfaceLift,
                     side: const BorderSide(color: graphite),
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 4),
-            const Text('Theo dõi đại lý thu mua, tồn kho ký gửi và dư nợ ứng trước.',
-                style: TextStyle(color: muted, fontSize: 11)),
+            const Text(
+              'Theo dõi đại lý thu mua, tồn kho ký gửi và dư nợ ứng trước.',
+              style: TextStyle(color: muted, fontSize: 11),
+            ),
             const SizedBox(height: 24),
           ],
-          if (_dealers.isEmpty)
+          if (_isLoading)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 60),
+              child: Center(
+                child: CircularProgressIndicator(color: forest),
+              ),
+            )
+          else if (_errorMessage != null)
+            _errorState()
+          else if (_dealers.isEmpty)
             _emptyState()
           else
             for (final dealer in _dealers) ...[
               _DealerCard(
                 dealer: dealer,
-                totalDebt: partnerRepo.getTotalDebt(dealer.id),
+totalDebt: partnerRepo.getTotalDebt(dealer.id),
                 isWide: widget.isWide,
+                onEdit: () => _openForm(initial: dealer),
+                onDelete: () => _deleteDealer(dealer),
               ),
               const SizedBox(height: 12),
             ],
@@ -81,51 +233,132 @@ class _DealerScreenState extends State<DealerScreen> {
       floatingActionButton: widget.isWide
           ? null
           : FloatingActionButton(
-              onPressed: _openForm,
+              onPressed: () => _openForm(),
               backgroundColor: forest,
               foregroundColor: surfaceLift,
-              shape: const CircleBorder(side: BorderSide(color: graphite)),
+              shape: const CircleBorder(
+                side: BorderSide(color: graphite),
+              ),
               child: const Icon(Icons.add_rounded),
             ),
     );
   }
 
-  Widget _emptyState() => Container(
-        padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 20),
-        decoration: BoxDecoration(
-          color: surfaceLift,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: graphite),
-        ),
-        child: Column(
-          children: [
-            const Icon(Icons.storefront_outlined, size: 32, color: forestLight),
-            const SizedBox(height: 12),
-            const Text('Chưa có đại lý nào',
-                style: TextStyle(color: ink, fontSize: 13, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 6),
-            const Text('Thêm đại lý thu mua để theo dõi ký gửi và dư nợ.',
-                style: TextStyle(color: muted, fontSize: 11), textAlign: TextAlign.center),
-            const SizedBox(height: 14),
-            TextButton.icon(
-              onPressed: _openForm,
-              icon: const Icon(Icons.add_rounded, size: 15),
-              label: const Text('Thêm đại lý'),
+  Widget _errorState() {
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        vertical: 35,
+        horizontal: 20,
+      ),
+      decoration: BoxDecoration(
+        color: surfaceLift,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: graphite),
+      ),
+      child: Column(
+        children: [
+          const Icon(
+            Icons.cloud_off_outlined,
+            size: 32,
+            color: muted,
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            'Không thể tải danh sách đại lý',
+            style: TextStyle(
+              color: ink,
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
             ),
-          ],
-        ),
-      );
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            _errorMessage ?? '',
+            style: const TextStyle(
+              color: muted,
+              fontSize: 10,
+            ),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 14),
+          FilledButton.icon(
+            onPressed: _loadDealers,
+            icon: const Icon(Icons.refresh_rounded),
+            label: const Text('Thử lại'),
+            style: FilledButton.styleFrom(
+              backgroundColor: forest,
+              foregroundColor: surfaceLift,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+Widget _emptyState() {
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        vertical: 48,
+        horizontal: 20,
+      ),
+      decoration: BoxDecoration(
+        color: surfaceLift,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: graphite),
+      ),
+      child: Column(
+        children: [
+          const Icon(
+            Icons.storefront_outlined,
+            size: 32,
+            color: forestLight,
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            'Chưa có đại lý nào',
+            style: TextStyle(
+              color: ink,
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Thêm đại lý thu mua để theo dõi ký gửi và dư nợ.',
+            style: TextStyle(color: muted, fontSize: 11),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 14),
+          TextButton.icon(
+            onPressed: () => _openForm(),
+            icon: const Icon(Icons.add_rounded, size: 15),
+            label: const Text('Thêm đại lý'),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _DealerCard extends StatelessWidget {
-  const _DealerCard({required this.dealer, required this.totalDebt, required this.isWide});
+  const _DealerCard({
+    required this.dealer,
+    required this.totalDebt,
+    required this.isWide,
+    required this.onEdit,
+    required this.onDelete,
+  });
+
   final Dealer dealer;
   final double totalDebt;
   final bool isWide;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
     final isActive = dealer.trangThaiSo == 'Đang hoạt động';
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -142,53 +375,127 @@ class _DealerCard extends StatelessWidget {
                 width: 44,
                 height: 44,
                 decoration: BoxDecoration(
-                  color: isActive ? forestLight.withOpacity(.2) : graphite.withOpacity(.3),
+                  color: isActive
+                      ? forestLight.withValues(alpha: 0.2)
+                      : graphite.withValues(alpha: 0.3),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(Icons.storefront_rounded,
-                    color: isActive ? forest : muted, size: 22),
+                child: Icon(
+                  Icons.storefront_rounded,
+                  color: isActive ? forest : muted,
+                  size: 22,
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(dealer.tenDaiLy,
-                        style: const TextStyle(color: ink, fontSize: 13, fontWeight: FontWeight.w700)),
+                    Text(
+                      dealer.tenDaiLy,
+                      style: const TextStyle(
+                        color: ink,
+                        fontSize: 13,
+fontWeight: FontWeight.w700,
+                      ),
+                    ),
                     const SizedBox(height: 3),
                     Row(
                       children: [
-                        const Icon(Icons.phone_outlined, size: 11, color: muted),
+                        const Icon(
+                          Icons.phone_outlined,
+                          size: 11,
+                          color: muted,
+                        ),
                         const SizedBox(width: 4),
-                        Text(dealer.soDienThoai,
-                            style: const TextStyle(color: muted, fontSize: 10)),
+                        Text(
+                          dealer.soDienThoai,
+                          style: const TextStyle(
+                            color: muted,
+                            fontSize: 10,
+                          ),
+                        ),
                         const SizedBox(width: 8),
                         Container(
-                          width: 5, height: 5,
+                          width: 5,
+                          height: 5,
                           decoration: BoxDecoration(
                             color: isActive ? statusGreen : muted,
                             shape: BoxShape.circle,
                           ),
                         ),
                         const SizedBox(width: 4),
-                        Text(dealer.trangThaiSo,
-                            style: const TextStyle(color: muted, fontSize: 10)),
+                        Text(
+                          dealer.trangThaiSo,
+                          style: const TextStyle(
+                            color: muted,
+                            fontSize: 10,
+                          ),
+                        ),
                       ],
                     ),
                   ],
                 ),
               ),
+              PopupMenuButton<String>(
+                tooltip: 'Thao tác',
+                onSelected: (value) {
+                  if (value == 'edit') {
+                    onEdit();
+                  } else if (value == 'delete') {
+                    onDelete();
+                  }
+                },
+                itemBuilder: (context) => const [
+                  PopupMenuItem<String>(
+                    value: 'edit',
+                    child: Row(
+                      children: [
+                        Icon(Icons.edit_outlined, size: 18),
+                        SizedBox(width: 8),
+                        Text('Chỉnh sửa'),
+                      ],
+                    ),
+                  ),
+                  PopupMenuItem<String>(
+                    value: 'delete',
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.delete_outline,
+                          size: 18,
+                          color: Colors.red,
+                        ),
+                        SizedBox(width: 8),
+                        Text(
+                          'Xóa đại lý',
+                          style: TextStyle(color: Colors.red),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ],
           ),
           if (dealer.diaChi.isNotEmpty) ...[
             const SizedBox(height: 10),
-            Row(
+Row(
               children: [
-                const Icon(Icons.location_on_outlined, size: 12, color: muted),
+                const Icon(
+                  Icons.location_on_outlined,
+                  size: 12,
+                  color: muted,
+                ),
                 const SizedBox(width: 4),
                 Expanded(
-                  child: Text(dealer.diaChi,
-                      style: const TextStyle(color: muted, fontSize: 10)),
+                  child: Text(
+                    dealer.diaChi,
+                    style: const TextStyle(
+                      color: muted,
+                      fontSize: 10,
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -211,7 +518,9 @@ class _DealerCard extends StatelessWidget {
               Expanded(
                 child: _statItem(
                   'Dư nợ ứng trước',
-                  totalDebt > 0 ? '${formatCurrency(totalDebt)} đ' : 'Không có',
+                  totalDebt > 0
+                      ? '${formatCurrency(totalDebt)} đ'
+                      : 'Không có',
                   Icons.account_balance_wallet_outlined,
                   totalDebt > 0 ? gold : muted,
                 ),
@@ -223,21 +532,40 @@ class _DealerCard extends StatelessWidget {
     );
   }
 
-  Widget _statItem(String label, String value, IconData icon, Color color) => Row(
-        children: [
-          Icon(icon, size: 14, color: color),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(label, style: const TextStyle(color: muted, fontSize: 9)),
-                const SizedBox(height: 2),
-                Text(value,
-                    style: const TextStyle(color: ink, fontSize: 12, fontWeight: FontWeight.w700)),
-              ],
-            ),
+  Widget _statItem(
+    String label,
+    String value,
+    IconData icon,
+    Color color,
+  ) {
+    return Row(
+      children: [
+        Icon(icon, size: 14, color: color),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: const TextStyle(
+                  color: muted,
+                  fontSize: 9,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                value,
+                style: const TextStyle(
+                  color: ink,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
           ),
-        ],
-      );
+        ),
+      ],
+    );
+  }
 }

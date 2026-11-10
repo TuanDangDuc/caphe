@@ -43,7 +43,7 @@ spring:
 
 jwt:
   secret: QSQY6PK8ezwiwyFMt2bSXJYqCQoR1IDykRmYeWXgFPc=
-  expiration-ms: 0
+  expiration-ms: 3600000
 
 auth:
   sms:

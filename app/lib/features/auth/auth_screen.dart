@@ -1,6 +1,13 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
 import '../../ui/screens/app_shell.dart';
 import 'auth_service.dart';
+
+enum LoginMethod {
+  phone,
+  email,
+}
 
 class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key});
@@ -10,398 +17,389 @@ class AuthScreen extends StatefulWidget {
 }
 
 class _AuthScreenState extends State<AuthScreen> {
-  final _identifierController = TextEditingController();
-  final _passwordController = TextEditingController();
+  final TextEditingController _phoneController =
+      TextEditingController();
+
+  final TextEditingController _emailController =
+      TextEditingController();
+
+  final TextEditingController _otpController =
+      TextEditingController();
+
+  LoginMethod _loginMethod = LoginMethod.phone;
+
   bool _isLoading = false;
-  bool _obscurePassword = true;
+  bool _otpSent = false;
 
   static const Color clayDeep = Color(0xFF6F4E37);
   static const Color surfaceLift = Color(0xFFFAF9F6);
   static const Color ink = Color(0xFF2C221E);
   static const Color muted = Color(0xFF8C7A70);
 
+  String get _account {
+    if (_loginMethod == LoginMethod.phone) {
+      return _phoneController.text.trim();
+    }
+    return _emailController.text.trim().toLowerCase();
+  }
+
   @override
   void dispose() {
-    _identifierController.dispose();
-    _passwordController.dispose();
+    _phoneController.dispose();
+    _emailController.dispose();
+    _otpController.dispose();
     super.dispose();
   }
 
-  Future<void> _handleLogin() async {
-    if (_identifierController.text.isEmpty || _passwordController.text.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Vui l�ng nh?p d?y d? th�ng tin!')),
-      );
-      return;
-    }
-
-    setState(() {
-      _isLoading = true;
-    });
-
-    final result = await AuthService.login(
-      identifier: _identifierController.text,
-      password: _passwordController.text,
-    );
-
+  void _showMessage(String message, {bool isError = false}) {
     if (!mounted) return;
 
-    setState(() {
-      _isLoading = false;
-    });
-
-    if (result['success'] == true) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(result['message'])),
-      );
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const AppShell()),
-      );
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(result['message'])),
-      );
-    }
-  }
-void _showForgotPasswordDialog() {
-    final resetController = TextEditingController();
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text(
-          'Kh�i ph?c m?t kh?u',
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: ink),
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Nh?p Email ho?c S�T d� dang k� d? nh?n m� OTP:',
-              style: TextStyle(fontSize: 13, color: muted),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: resetController,
-              style: const TextStyle(color: ink, fontSize: 14),
-              decoration: InputDecoration(
-                hintText: 'Nh?p email ho?c S�T',
-                hintStyle: const TextStyle(color: muted, fontSize: 13),
-                filled: true,
-                fillColor: surfaceLift,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: const BorderSide(color: muted),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: BorderSide(color: muted.withValues(alpha: 0.3)),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: const BorderSide(color: clayDeep, width: 2),
-                ),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('H?y', style: TextStyle(color: muted, fontWeight: FontWeight.w600)),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: clayDeep,
-              foregroundColor: surfaceLift,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-            ),
-            onPressed: () {
-              if (resetController.text.isEmpty) return;
-              Navigator.pop(ctx);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('�� g?i m� x�c minh OTP v? thi?t b? c?a b?n!')),
-              );
-            },
-            child: const Text('G?i m� OTP', style: TextStyle(fontWeight: FontWeight.bold)),
-          ),
-        ],
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: isError
+            ? Colors.red.shade700
+            : clayDeep,
       ),
     );
   }
 
-  void _showRegisterDialog() {
-    final nameCtrl = TextEditingController();
-    final idCtrl = TextEditingController();
-    final passCtrl = TextEditingController();
-showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text(
-          'T?o t�i kho?n n�ng h?',
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: ink),
+  void _changeLoginMethod(LoginMethod method) {
+    setState(() {
+      _loginMethod = method;
+      _otpSent = false;
+      _otpController.clear();
+    });
+  }
+Future<void> _sendOtp() async {
+    if (_account.isEmpty) {
+      _showMessage(
+        _loginMethod == LoginMethod.phone
+            ? 'Vui lòng nhập số điện thoại.'
+            : 'Vui lòng nhập địa chỉ email.',
+        isError: true,
+      );
+      return;
+    }
+
+    if (_loginMethod == LoginMethod.email &&
+        (!_account.contains('@') || !_account.contains('.'))) {
+      _showMessage('Địa chỉ email không hợp lệ.', isError: true);
+      return;
+    }
+
+    setState(() => _isLoading = true);
+
+    try {
+      if (_loginMethod == LoginMethod.phone) {
+        await AuthService.sendPhoneOtp(phone: _account);
+      } else {
+        await AuthService.sendEmailOtp(email: _account);
+      }
+
+      if (!mounted) return;
+
+      setState(() {
+        _otpSent = true;
+        _otpController.clear();
+      });
+
+      _showMessage('Mã OTP đã được gửi. Vui lòng kiểm tra.');
+    } catch (e) {
+      if (!mounted) return;
+      _showMessage('Không gửi được mã OTP: $e', isError: true);
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
+  }
+
+  Future<void> _verifyOtp() async {
+    final otp = _otpController.text.trim();
+
+    if (otp.isEmpty) {
+      _showMessage('Vui lòng nhập mã OTP.', isError: true);
+      return;
+    }
+
+    setState(() => _isLoading = true);
+
+    try {
+      if (_loginMethod == LoginMethod.phone) {
+        await AuthService.verifyPhoneOtp(
+          phone: _account,
+          otp: otp,
+        );
+      } else {
+        await AuthService.verifyEmailOtp(
+          email: _account,
+          otp: otp,
+        );
+      }
+
+      if (!mounted) return;
+
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(
+          builder: (_) => const AppShell(),
         ),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: nameCtrl,
-                style: const TextStyle(color: ink, fontSize: 14),
-                decoration: InputDecoration(
-                  labelText: 'H? v� t�n',
-                  labelStyle: const TextStyle(color: muted),
-                  filled: true,
-                  fillColor: surfaceLift,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    borderSide: BorderSide(color: muted.withValues(alpha: 0.3)),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    borderSide: const BorderSide(color: clayDeep, width: 2),
-                  ),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: idCtrl,
-                style: const TextStyle(color: ink, fontSize: 14),
-                decoration: InputDecoration(
-                  labelText: 'Email ho?c S? di?n tho?i',
-                  labelStyle: const TextStyle(color: muted),
-                  filled: true,
-                  fillColor: surfaceLift,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    borderSide: BorderSide(color: muted.withValues(alpha: 0.3)),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    borderSide: const BorderSide(color: clayDeep, width: 2),
-                  ),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: passCtrl,
-                obscureText: true,
-                style: const TextStyle(color: ink, fontSize: 14),
-                decoration: InputDecoration(
-                  labelText: 'M?t kh?u',
-                  labelStyle: const TextStyle(color: muted),
-                  filled: true,
-                  fillColor: surfaceLift,
-border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    borderSide: BorderSide(color: muted.withValues(alpha: 0.3)),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    borderSide: const BorderSide(color: clayDeep, width: 2),
-                  ),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                ),
-              ),
-            ],
+      );
+    } catch (e) {
+      if (!mounted) return;
+      _showMessage('Xác nhận OTP thất bại: $e', isError: true);
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
+  }
+
+  Widget _methodButton({
+    required String label,
+    required IconData icon,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return Expanded(
+      child: OutlinedButton.icon(
+        onPressed: _isLoading ? null : onTap,
+        icon: Icon(icon, size: 18),
+        label: Text(label),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: selected ? Colors.white : clayDeep,
+          backgroundColor: selected ? clayDeep : Colors.white,
+          side: const BorderSide(color: clayDeep),
+          padding: const EdgeInsets.symmetric(vertical: 13),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('H?y', style: TextStyle(color: muted, fontWeight: FontWeight.w600)),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: clayDeep,
-              foregroundColor: surfaceLift,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-            ),
-            onPressed: () {
-              if (idCtrl.text.isEmpty || passCtrl.text.isEmpty) return;
-              Navigator.pop(ctx);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('�ang k� t�i kho?n th�nh c�ng! Vui l�ng dang nh?p.')),
-              );
-            },
-            child: const Text('�ang k�', style: TextStyle(fontWeight: FontWeight.bold)),
-          ),
-        ],
       ),
     );
   }
 @override
   Widget build(BuildContext context) {
+    final bool isPhone = _loginMethod == LoginMethod.phone;
+
     return Scaffold(
-      backgroundColor: surfaceLift,
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24.0),
-          child: Container(
-            constraints: const BoxConstraints(maxWidth: 400),
+      backgroundColor: const Color(0xFFF5EFE6),
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.05),
-                  blurRadius: 10,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Center(
-                  child: Icon(Icons.local_cafe_rounded, size: 48, color: clayDeep),
-                ),
-                const SizedBox(height: 16),
-                const Center(
-                  child: Text(
-                    'S? C� Ph�',
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w700,
-                      color: ink,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 460),
+              child: Container(
+                padding: const EdgeInsets.all(28),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(22),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.brown.withValues(alpha: 0.10),
+                      blurRadius: 20,
+                      offset: const Offset(0, 8),
                     ),
-                  ),
+                  ],
                 ),
-                const Center(
-                  child: Text(
-                    '�ang nh?p h? th?ng n�ng h?',
-                    style: TextStyle(fontSize: 12, color: muted),
-                  ),
-                ),
-                const SizedBox(height: 24),
-                const Text(
-                  'Email ho?c S? di?n tho?i',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: ink),
-                ),
-                const SizedBox(height: 6),
-                TextField(
-                  controller: _identifierController,
-                  decoration: InputDecoration(
-                    hintText: 'Nh?p email ho?c S�T c?a b?n',
-                    hintStyle: const TextStyle(fontSize: 13, color: muted),
-                    prefixIcon: const Icon(Icons.person_outline_rounded, size: 20),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Icon(
+                      Icons.coffee_rounded,
+                      size: 62,
+                      color: clayDeep,
                     ),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                const Text(
-                  'M?t kh?u',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: ink),
-                ),
-                const SizedBox(height: 6),
-                TextField(
-                  controller: _passwordController,
-                  obscureText: _obscurePassword,
-                  decoration: InputDecoration(
-                    hintText: 'Nh?p m?t kh?u',
-hintStyle: const TextStyle(fontSize: 13, color: muted),
-                    prefixIcon: const Icon(Icons.lock_outline_rounded, size: 20),
-                    suffixIcon: IconButton(
-                      icon: Icon(
-                        _obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-                        size: 20,
+                    const SizedBox(height: 12),
+                    const Text(
+                      'SỔ CÀ PHÊ',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 28,
+                        fontWeight: FontWeight.bold,
+                        color: clayDeep,
+                        letterSpacing: 1.5,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Quản lý nông hộ cà phê',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 14,
                         color: muted,
                       ),
-                      onPressed: () {
-                        setState(() {
-                          _obscurePassword = !_obscurePassword;
-                        });
-                      },
                     ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton(
-                    onPressed: _showForgotPasswordDialog,
-                    style: TextButton.styleFrom(
-                      padding: EdgeInsets.zero,
-                      minimumSize: const Size(50, 30),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                    child: const Text(
-                      'Qu�n m?t kh?u?',
-                      style: TextStyle(fontSize: 12, color: clayDeep, fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton(
-                    onPressed: _isLoading ? null : _handleLogin,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: clayDeep,
-                      foregroundColor: surfaceLift,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
+                    const SizedBox(height: 30),
+
+                    const Text(
+                      'Chọn phương thức đăng nhập',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: ink,
                       ),
                     ),
-                    child: _isLoading
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: surfaceLift),
-                          )
-                        : const Text(
-                            '�ang nh?p',
-                            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
-                          ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Text(
-                      'Chua c� t�i kho?n? ',
-style: TextStyle(fontSize: 12, color: muted),
-                    ),
-                    GestureDetector(
-                      onTap: _showRegisterDialog,
-                      child: const Text(
-                        '�ang k� ngay',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: clayDeep,
-                          fontWeight: FontWeight.w700,
+                    const SizedBox(height: 12),
+
+                    Row(
+                      children: [
+                        _methodButton(
+                          label: 'Điện thoại',
+                          icon: Icons.phone_android,
+                          selected: isPhone,
+                          onTap: () =>
+                              _changeLoginMethod(LoginMethod.phone),
                         ),
+                        const SizedBox(width: 10),
+                        _methodButton(
+                          label: 'Email',
+                          icon: Icons.email_outlined,
+                          selected: !isPhone,
+onTap: () =>
+                              _changeLoginMethod(LoginMethod.email),
+                        ),
+                      ],
+                    ),
+
+                    const SizedBox(height: 24),
+
+                    TextField(
+                      controller: isPhone
+                          ? _phoneController
+                          : _emailController,
+                      keyboardType: isPhone
+                          ? TextInputType.phone
+                          : TextInputType.emailAddress,
+                      enabled: !_otpSent && !_isLoading,
+                      decoration: InputDecoration(
+                        labelText: isPhone
+                            ? 'Số điện thoại'
+                            : 'Địa chỉ email',
+                        hintText: isPhone
+                            ? 'Nhập số điện thoại'
+                            : 'example@email.com',
+                        prefixIcon: Icon(
+                          isPhone ? Icons.phone : Icons.email,
+                          color: clayDeep,
+                        ),
+                        filled: true,
+                        fillColor: surfaceLift,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: const BorderSide(
+                            color: clayDeep,
+                            width: 1.5,
+                          ),
+                        ),
+                      ),
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    if (_otpSent) ...[
+                      TextField(
+                        controller: _otpController,
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                        ],
+                        decoration: InputDecoration(
+                          labelText: 'Mã xác nhận OTP',
+                          hintText: 'Nhập mã OTP được gửi đến bạn',
+                          prefixIcon: const Icon(
+                            Icons.lock_outline,
+                            color: clayDeep,
+                          ),
+                          filled: true,
+                          fillColor: surfaceLift,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+SizedBox(
+                      height: 52,
+                      child: ElevatedButton(
+                        onPressed: _isLoading
+                            ? null
+                            : (_otpSent ? _verifyOtp : _sendOtp),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: clayDeep,
+                          foregroundColor: Colors.white,
+                          disabledBackgroundColor: muted,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        child: _isLoading
+                            ? const SizedBox(
+                                width: 22,
+                                height: 22,
+                                child: CircularProgressIndicator(
+                                  color: Colors.white,
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : Text(
+                                _otpSent
+                                    ? 'XÁC NHẬN ĐĂNG NHẬP'
+                                    : 'GỬI MÃ OTP',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  letterSpacing: 0.5,
+                                ),
+                              ),
+                      ),
+                    ),
+
+                    if (_otpSent) ...[
+                      const SizedBox(height: 12),
+                      TextButton(
+                        onPressed: _isLoading
+                            ? null
+                            : () {
+                                setState(() {
+                                  _otpSent = false;
+                                  _otpController.clear();
+                                });
+                              },
+                        child: const Text(
+                          'Đổi số điện thoại / email',
+                          style: TextStyle(color: clayDeep),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: _isLoading ? null : _sendOtp,
+                        child: const Text(
+                          'Gửi lại mã OTP',
+                          style: TextStyle(color: clayDeep),
+                        ),
+                      ),
+                    ],
+
+                    const SizedBox(height: 24),
+
+                    const Text(
+                      '© Sổ Cà Phê',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: muted,
+                        fontSize: 12,
                       ),
                     ),
                   ],
                 ),
-              ],
+              ),
             ),
           ),
         ),
       ),
-    );
+);
   }
 }
-
