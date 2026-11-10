@@ -10,6 +10,7 @@ import 'expense_ledger_screen.dart';
 import 'harvest_hub_screen.dart';
 import 'prices_screen.dart';
 import 'production_screen.dart';
+import 'settlement_table_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -147,6 +148,51 @@ class SettingsScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 16),
+        // ── Dữ liệu & sao lưu ────────────────────────────────────────────
+        const SectionHeader(title: 'Dữ liệu & sao lưu'),
+        SurfaceCard(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.cloud_done_outlined,
+                      size: 18, color: clay),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      store.backupState,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: ink,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                store.lastBackupAt == null
+                    ? 'Chưa có bản sao lưu trên máy chủ.'
+                    : 'Lần cuối: ${formatDate(store.lastBackupAt!)} · ${formatClock(store.lastBackupAt!)}',
+                style: const TextStyle(fontSize: 10, color: muted),
+              ),
+              const SizedBox(height: 10),
+              GhostAction(
+                label: 'Đồng bộ ngay',
+                icon: Icons.sync_rounded,
+                onPressed: () async {
+                  final sync = store.onSyncNow;
+                  if (sync == null) return;
+                  await sync();
+                },
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
         // ── Sổ sách ───────────────────────────────────────────────────────────
         const SectionHeader(title: 'Sổ sách'),
         SurfaceCard(
@@ -171,6 +217,17 @@ class SettingsScreen extends StatelessWidget {
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
                     builder: (_) => const PricesScreen(),
+                  ),
+                ),
+              ),
+              const Divider(height: 1),
+              _MenuTile(
+                icon: Icons.table_chart_outlined,
+                title: 'Bảng quyết toán mùa',
+                caption: 'Xem lại tổng thu – chi – lợi nhuận từng năm',
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const SettlementTableScreen(),
                   ),
                 ),
               ),

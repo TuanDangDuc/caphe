@@ -6,7 +6,6 @@ import '../../data/app_store.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/money.dart';
 import '../widgets/ui_kit.dart';
-import '../../features/transaction/presentation/transaction_sale_hub_screen.dart';
 import 'harvest_form_screen.dart';
 import 'yield_screen.dart';
 
@@ -87,49 +86,6 @@ class HarvestHubScreen extends StatelessWidget {
                   style: TextStyle(fontSize: 11.5, color: ink),
                 ),
               ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-        SurfaceCard(
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => const TransactionSaleHubScreen(),
-            ),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: claySoft,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Icon(Icons.scale_rounded, color: clayDeep, size: 22),
-              ),
-              const SizedBox(width: 12),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Bán & chốt cà',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: ink,
-                      ),
-                    ),
-                    SizedBox(height: 2),
-                    Text(
-                      'Phiếu cân, chốt giá thật, tra bảng trừ ẩm',
-                      style: TextStyle(fontSize: 10, color: muted),
-                    ),
-                  ],
-                ),
-              ),
-              const Icon(Icons.chevron_right_rounded, color: muted, size: 22),
             ],
           ),
         ),

@@ -3,13 +3,13 @@ import 'package:flutter/material.dart';
 import '../../data/app_scope.dart';
 import '../../theme/app_theme.dart';
 import '../widgets/ui_kit.dart';
-import 'compare_screen.dart';
 import 'expense_form_screen.dart';
 import 'garden_screen.dart';
 import 'harvest_form_screen.dart';
 import 'harvest_hub_screen.dart';
 import 'home_screen.dart';
 import '../../features/partner/partner.dart';
+import '../../features/transaction/presentation/transaction_sale_hub_screen.dart';
 import 'settings_screen.dart';
 import 'yield_screen.dart';
 
@@ -23,19 +23,25 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> {
   int index = 0;
 
+  /// Chỉ dựng tab khi người dùng mở lần đầu (tránh tải hết dữ liệu ngay).
+  final Set<int> _visited = <int>{0};
+
   static const _destinations = <_Destination>[
     _Destination('Trang chủ', Icons.home_outlined, Icons.home_rounded),
     _Destination('Vườn', Icons.park_outlined, Icons.park_rounded),
     _Destination(
         'Thu hoạch', Icons.agriculture_outlined, Icons.agriculture_rounded),
     _Destination(
-        'So sánh', Icons.compare_arrows_rounded, Icons.compare_arrows_rounded),
+        'Bán & chốt', Icons.receipt_long_outlined, Icons.receipt_long_rounded),
     _Destination('Đối tác & Ký gửi', Icons.handshake_outlined, Icons.handshake_rounded),
     _Destination('Cài đặt', Icons.settings_outlined, Icons.settings_rounded),
   ];
 
   void _select(int value) {
-    setState(() => index = value);
+    setState(() {
+      index = value;
+      _visited.add(value);
+    });
   }
 
   Future<void> _openQuickAdd() async {
@@ -60,11 +66,17 @@ class _AppShellState extends State<AppShell> {
           HomeScreen(onOpenTab: _select),
           const GardenScreen(),
           const HarvestHubScreen(),
-          const CompareScreen(showBack: false),
+          const TransactionSaleHubScreen(embedded: true),
           PartnerHubScreen(isWide: wide),
           const SettingsScreen(),
         ];
-        final content = IndexedStack(index: index, children: pages);
+        final content = IndexedStack(
+          index: index,
+          children: [
+            for (var i = 0; i < pages.length; i++)
+              _visited.contains(i) ? pages[i] : const SizedBox.shrink(),
+          ],
+        );
         if (wide) {
           return Scaffold(
             body: Row(

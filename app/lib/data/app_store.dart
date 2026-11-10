@@ -67,6 +67,30 @@ class VuMua {
         trangThai: trangThai ?? this.trangThai,
         mucTieuTuoiKg: mucTieuTuoiKg ?? this.mucTieuTuoiKg,
       );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'ten': ten,
+        'nam': nam,
+        'batDau': batDau.toIso8601String(),
+        'ketThuc': ketThuc.toIso8601String(),
+        'khuVuon': khuVuon,
+        'dienTichHa': dienTichHa,
+        'trangThai': trangThai,
+        'mucTieuTuoiKg': mucTieuTuoiKg,
+      };
+
+  static VuMua fromJson(Map<String, dynamic> json) => VuMua(
+        id: _toText(json['id'], 'vu-${json.hashCode}'),
+        ten: _toText(json['ten'], 'Mùa vụ'),
+        nam: _toInt(json['nam'], DateTime.now().year),
+        batDau: _toDate(json['batDau']),
+        ketThuc: _toDate(json['ketThuc']),
+        khuVuon: _toText(json['khuVuon'], gardenName),
+        dienTichHa: _toDouble(json['dienTichHa']),
+        trangThai: _toText(json['trangThai'], 'Đang canh tác'),
+        mucTieuTuoiKg: _toDouble(json['mucTieuTuoiKg']),
+      );
 }
 
 class KhoanChi {
@@ -118,6 +142,32 @@ class KhoanChi {
         donVi: donVi ?? this.donVi,
         ghiChu: ghiChu ?? this.ghiChu,
       );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'vuId': vuId,
+        'khuVuon': khuVuon,
+        'loai': loai,
+        'giaiDoan': giaiDoan,
+        'ngay': ngay.toIso8601String(),
+        'soLuong': soLuong,
+        'donGia': donGia,
+        'donVi': donVi,
+        'ghiChu': ghiChu,
+      };
+
+  static KhoanChi fromJson(Map<String, dynamic> json) => KhoanChi(
+        id: _toText(json['id'], 'chi-${json.hashCode}'),
+        vuId: _toText(json['vuId'], ''),
+        khuVuon: _toText(json['khuVuon'], gardenName),
+        loai: _toText(json['loai'], 'Vật tư khác'),
+        giaiDoan: _toText(json['giaiDoan'], growthStages.first),
+        ngay: _toDate(json['ngay']),
+        soLuong: _toDouble(json['soLuong']),
+        donGia: _toDouble(json['donGia']),
+        donVi: _toText(json['donVi'], 'kg'),
+        ghiChu: _toText(json['ghiChu'], ''),
+      );
 }
 
 class DotThuHoach {
@@ -162,6 +212,34 @@ class DotThuHoach {
         ghiChu: ghiChu,
         daPhoi: daPhoi ?? this.daPhoi,
       );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'vuId': vuId,
+        'khuVuon': khuVuon,
+        'ngay': ngay.toIso8601String(),
+        'khoiLuongTuoiKg': khoiLuongTuoiKg,
+        'donGia': donGia,
+        'khoiLuongNhanKg': khoiLuongNhanKg,
+        'loai': loai,
+        'doAm': doAm,
+        'ghiChu': ghiChu,
+        'daPhoi': daPhoi,
+      };
+
+  static DotThuHoach fromJson(Map<String, dynamic> json) => DotThuHoach(
+        id: _toText(json['id'], 'th-${json.hashCode}'),
+        vuId: _toText(json['vuId'], ''),
+        khuVuon: _toText(json['khuVuon'], gardenName),
+        ngay: _toDate(json['ngay']),
+        khoiLuongTuoiKg: _toDouble(json['khoiLuongTuoiKg']),
+        donGia: _toDouble(json['donGia']),
+        khoiLuongNhanKg: _toDouble(json['khoiLuongNhanKg']),
+        loai: _toText(json['loai'], harvestTypes.first),
+        doAm: _toDouble(json['doAm'], 24),
+        ghiChu: _toText(json['ghiChu'], ''),
+        daPhoi: json['daPhoi'] == true,
+      );
 }
 
 class BangGia {
@@ -184,6 +262,28 @@ class BangGia {
   final double? muaVao;
   final double? banRa;
   final String nhom;
+
+  Map<String, dynamic> toJson() => {
+        'ten': ten,
+        'gia': gia,
+        'thayDoi': thayDoi,
+        'vung': vung,
+        'capNhat': capNhat.toIso8601String(),
+        'muaVao': muaVao,
+        'banRa': banRa,
+        'nhom': nhom,
+      };
+
+  static BangGia fromJson(Map<String, dynamic> json) => BangGia(
+        ten: _toText(json['ten'], 'Cà phê nhân xô'),
+        gia: _toDouble(json['gia']),
+        thayDoi: _toDouble(json['thayDoi']),
+        vung: _toText(json['vung'], 'Đắk Lắk'),
+        capNhat: _toDate(json['capNhat']),
+        muaVao: json['muaVao'] == null ? null : _toDouble(json['muaVao']),
+        banRa: json['banRa'] == null ? null : _toDouble(json['banRa']),
+        nhom: _toText(json['nhom'], 'Cà nhân'),
+      );
 }
 
 class AppStore extends ChangeNotifier {
@@ -202,6 +302,31 @@ class AppStore extends ChangeNotifier {
         _seasonId = seasonId,
         _farmerName = farmerNameInit ?? farmerName,
         _gardenName = gardenNameInit ?? gardenName;
+
+  /// Sổ trống cho lần chạy đầu: chỉ có mùa hiện tại, mọi số liệu bằng 0.
+  /// Dữ liệu sẽ được đồng bộ từ máy chủ nếu máy chủ đã có sẵn.
+  factory AppStore.empty() {
+    final now = DateTime.now();
+    final year = now.month >= 8 ? now.year : now.year - 1;
+    final season = VuMua(
+      id: 'mv-$year',
+      ten: 'Vụ $year–${year + 1}',
+      nam: year,
+      batDau: DateTime(year, 7, 25),
+      ketThuc: DateTime(year + 1, 7, 24),
+      khuVuon: gardenName,
+      dienTichHa: 1,
+      trangThai: 'Đang canh tác',
+      mucTieuTuoiKg: 0,
+    );
+    return AppStore._(
+      seasons: <VuMua>[season],
+      expenses: <KhoanChi>[],
+      harvests: <DotThuHoach>[],
+      prices: <BangGia>[],
+      seasonId: season.id,
+    );
+  }
 
   factory AppStore.seeded() {
     final seasons = <VuMua>[
@@ -609,6 +734,34 @@ class AppStore extends ChangeNotifier {
   bool phoiSayConfirmed = false;
   int _currentStage = 7;
 
+  /// Trạng thái lưu trữ / sao lưu, hiển thị ở màn Cài đặt.
+  String backupState = 'Lưu trên thiết bị';
+  DateTime? lastBackupAt;
+  DateTime _updatedAt = DateTime.now();
+
+  /// Gọi mỗi khi dữ liệu thay đổi (repository dùng để ghi local + máy chủ).
+  VoidCallback? onChanged;
+  Future<void> Function()? onSyncNow;
+
+  DateTime get updatedAt => _updatedAt;
+
+  bool get hasData => seasons.isNotEmpty;
+
+  /// Đã có bản ghi thật (khoản chi hoặc đợt thu hoạch) hay chưa.
+  bool get hasRecords => expenses.isNotEmpty || harvests.isNotEmpty;
+
+  static final VuMua _emptySeason = VuMua(
+    id: 'mv-trong',
+    ten: 'Chưa có vụ',
+    nam: DateTime.now().year,
+    batDau: DateTime.now(),
+    ketThuc: DateTime.now(),
+    khuVuon: gardenName,
+    dienTichHa: 0,
+    trangThai: 'Chưa có dữ liệu',
+    mucTieuTuoiKg: 0,
+  );
+
   int get currentStageIndex => _currentStage.clamp(0, growthStages.length - 1);
 
   String get currentStage => growthStages[currentStageIndex];
@@ -651,8 +804,9 @@ class AppStore extends ChangeNotifier {
   // ── Season ─────────────────────────────────────────────────────────────────
   String get seasonId => _seasonId;
 
-  VuMua get season =>
-      seasons.firstWhere((s) => s.id == _seasonId, orElse: () => seasons.first);
+  VuMua get season => seasons.isEmpty
+      ? _emptySeason
+      : seasons.firstWhere((s) => s.id == _seasonId, orElse: () => seasons.first);
 
   void selectSeason(String id) {
     if (_seasonId == id) return;
@@ -796,4 +950,105 @@ class AppStore extends ChangeNotifier {
 
   String generateId(String prefix) =>
       '$prefix-${DateTime.now().millisecondsSinceEpoch}';
+
+  // ── Lưu trữ / khôi phục ────────────────────────────────────────────────────
+
+  Map<String, dynamic> toJson() => {
+        'farmer': _farmerName,
+        'garden': _gardenName,
+        'seasonId': _seasonId,
+        'currentStage': _currentStage,
+        'phoiSayConfirmed': phoiSayConfirmed,
+        'updatedAt': _updatedAt.toIso8601String(),
+        'seasons': [for (final season in seasons) season.toJson()],
+        'expenses': [for (final entry in expenses) entry.toJson()],
+        'harvests': [for (final batch in harvests) batch.toJson()],
+        'prices': [for (final price in prices) price.toJson()],
+      };
+
+  factory AppStore.fromJson(Map<String, dynamic> json) {
+    final seasons = (json['seasons'] as List? ?? const [])
+        .whereType<Map>()
+        .map((item) => VuMua.fromJson(Map<String, dynamic>.from(item)))
+        .toList();
+    final expenses = (json['expenses'] as List? ?? const [])
+        .whereType<Map>()
+        .map((item) => KhoanChi.fromJson(Map<String, dynamic>.from(item)))
+        .toList();
+    final harvests = (json['harvests'] as List? ?? const [])
+        .whereType<Map>()
+        .map((item) => DotThuHoach.fromJson(Map<String, dynamic>.from(item)))
+        .toList();
+    final prices = (json['prices'] as List? ?? const [])
+        .whereType<Map>()
+        .map((item) => BangGia.fromJson(Map<String, dynamic>.from(item)))
+        .toList();
+    final seasonId = _toText(
+      json['seasonId'],
+      seasons.isEmpty ? '' : seasons.first.id,
+    );
+    final store = AppStore._(
+      seasons: seasons,
+      expenses: expenses,
+      harvests: harvests,
+      prices: prices,
+      seasonId: seasonId,
+      farmerNameInit: _toText(json['farmer'], farmerName),
+      gardenNameInit: _toText(json['garden'], gardenName),
+    );
+    store._currentStage =
+        _toInt(json['currentStage'], store._currentStage);
+    store.phoiSayConfirmed = json['phoiSayConfirmed'] == true;
+    store._updatedAt =
+        DateTime.tryParse(json['updatedAt']?.toString() ?? '') ??
+            DateTime.now();
+    return store;
+  }
+
+  /// Thay toàn bộ dữ liệu bằng bản của máy chủ.
+  void replaceWith(AppStore other) {
+    seasons
+      ..clear()
+      ..addAll(other.seasons);
+    expenses
+      ..clear()
+      ..addAll(other.expenses);
+    harvests
+      ..clear()
+      ..addAll(other.harvests);
+    prices
+      ..clear()
+      ..addAll(other.prices);
+    _seasonId = other._seasonId;
+    _currentStage = other._currentStage;
+    phoiSayConfirmed = other.phoiSayConfirmed;
+    _farmerName = other._farmerName;
+    _gardenName = other._gardenName;
+    notifyListeners();
+  }
+
+  @override
+  void notifyListeners() {
+    _updatedAt = DateTime.now();
+    super.notifyListeners();
+    onChanged?.call();
+  }
 }
+
+String _toText(dynamic value, String fallback) {
+  final text = value?.toString() ?? '';
+  return text.isEmpty ? fallback : text;
+}
+
+double _toDouble(dynamic value, [double fallback = 0]) {
+  if (value is num) return value.toDouble();
+  return double.tryParse(value?.toString() ?? '') ?? fallback;
+}
+
+int _toInt(dynamic value, [int fallback = 0]) {
+  if (value is num) return value.toInt();
+  return int.tryParse(value?.toString() ?? '') ?? fallback;
+}
+
+DateTime _toDate(dynamic value) =>
+    DateTime.tryParse(value?.toString() ?? '') ?? DateTime.now();

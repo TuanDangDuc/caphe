@@ -5,12 +5,16 @@ import '../../data/app_scope.dart';
 import '../../data/app_store.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/money.dart';
+import '../widgets/price_board.dart';
 import '../widgets/ui_kit.dart';
+import 'close_season_screen.dart';
+import 'compare_screen.dart';
 import 'expense_form_screen.dart';
 import 'expense_ledger_screen.dart';
 import 'harvest_form_screen.dart';
 import 'prices_screen.dart';
 import 'production_screen.dart';
+import 'settlement_table_screen.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key, required this.onOpenTab});
@@ -51,6 +55,10 @@ class HomeScreen extends StatelessWidget {
             MaterialPageRoute<void>(builder: (_) => const HarvestFormScreen()),
           ),
         ),
+        if (store.expenses.isEmpty && store.harvests.isEmpty) ...[
+          const SizedBox(height: 12),
+          _EmptyDataCard(onSync: store.onSyncNow),
+        ],
         const SizedBox(height: 16),
         SurfaceCard(
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
@@ -94,10 +102,6 @@ class HomeScreen extends StatelessWidget {
                 value: '${formatVnd(store.costPerKg())} đ/kg',
               ),
               StatLine(
-                label: 'Chi phí TB/kg',
-                value: '${formatVnd(store.costPerKg())} đ/kg',
-              ),
-              StatLine(
                 label: 'Sản lượng cà nhân',
                 value: '${formatKg(store.greenWeight())} kg',
               ),
@@ -122,6 +126,38 @@ class HomeScreen extends StatelessWidget {
                   child: const Text(
                     'Xem báo cáo lợi nhuận vụ này',
                     style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
+        _StageCard(store: store),
+        const SizedBox(height: 16),
+        const SectionHeader(title: 'Quyết toán & so sánh'),
+        SurfaceCard(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+          child: Column(
+            children: [
+              _LinkRow(
+                icon: Icons.table_chart_outlined,
+                title: 'Bảng quyết toán mùa',
+                caption: 'Xem lại tổng thu – chi – lợi nhuận từng năm',
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const SettlementTableScreen(),
+                  ),
+                ),
+              ),
+              const Divider(height: 1),
+              _LinkRow(
+                icon: Icons.compare_arrows_rounded,
+                title: 'So sánh mùa vụ',
+                caption: 'Đối chiếu năng suất, chi phí giữa hai mùa',
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const CompareScreen(),
                   ),
                 ),
               ),
@@ -202,9 +238,12 @@ class HomeScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 14),
-        _PriceTeaser(
-          price: store.prices.first,
-          onTap: () => Navigator.of(context).push(
+        const PriceBoard(),
+        const SizedBox(height: 10),
+        GhostAction(
+          label: 'Xem tất cả nguồn giá',
+          icon: Icons.trending_up_rounded,
+          onPressed: () => Navigator.of(context).push(
             MaterialPageRoute<void>(builder: (_) => const PricesScreen()),
           ),
         ),
@@ -504,6 +543,13 @@ class _QuickActions extends StatelessWidget {
           MaterialPageRoute<void>(builder: (_) => const PricesScreen()),
         ),
       ),
+      _QuickEntry(
+        'So sánh mùa',
+        Icons.compare_arrows_rounded,
+        () => Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => const CompareScreen()),
+        ),
+      ),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -562,57 +608,264 @@ class _QuickEntry {
   final VoidCallback onTap;
 }
 
-class _PriceTeaser extends StatelessWidget {
-  const _PriceTeaser({required this.price, required this.onTap});
+class _StageCard extends StatelessWidget {
+  const _StageCard({required this.store});
 
-  final BangGia price;
-  final VoidCallback onTap;
+  final AppStore store;
+
+  Future<void> _advance(BuildContext context, String next) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Chuyển sang $next?'),
+        content: const Text(
+          'Giai đoạn hiện tại sẽ được đánh dấu hoàn tất. '
+          'Các khoản chi đã ghi vẫn được giữ nguyên.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Hủy'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: FilledButton.styleFrom(backgroundColor: clayDeep),
+            child: const Text('Chuyển giai đoạn'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    store.advanceStage();
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Đã chuyển sang giai đoạn $next.')),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final index = store.currentStageIndex;
+    final next = store.nextStage;
+    return SurfaceCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Giai đoạn hiện tại · ${index + 1}/${growthStages.length}',
+                  style: const TextStyle(fontSize: 10.5, color: muted),
+                ),
+              ),
+              const Icon(Icons.spa_rounded, size: 20, color: clay),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            store.currentStage,
+            style: const TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w700,
+              color: ink,
+              letterSpacing: -0.4,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              for (var i = 0; i < growthStages.length; i++)
+                Expanded(
+                  child: Padding(
+                    padding: EdgeInsets.only(
+                      right: i == growthStages.length - 1 ? 0 : 3,
+                    ),
+                    child: Container(
+                      height: 5,
+                      decoration: BoxDecoration(
+                        color: i < index
+                            ? olive
+                            : i == index
+                                ? clayDeep
+                                : sandTint,
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            '$index giai đoạn đã qua · Tiếp theo: ${next ?? 'Hoàn tất'}',
+            style: const TextStyle(fontSize: 10, color: muted),
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            height: 42,
+            child: OutlinedButton.icon(
+              onPressed: next == null ? null : () => _advance(context, next),
+              icon: Icon(
+                next == null
+                    ? Icons.check_rounded
+                    : Icons.arrow_forward_rounded,
+                size: 16,
+              ),
+              label: Text(
+                next == null ? 'Đã hoàn tất chu kỳ' : 'Chuyển sang $next',
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: clayDeep,
+                disabledForegroundColor: graphite,
+                side: BorderSide(
+                  color:
+                      next == null ? hairline : clay.withValues(alpha: 0.45),
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const CloseSeasonScreen(),
+                ),
+              ),
+              icon: const Icon(Icons.lock_outline_rounded, size: 15),
+              label: const Text(
+                'Khép vụ và mở vụ mới',
+                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+              ),
+              style: TextButton.styleFrom(
+                foregroundColor: clay,
+                padding: EdgeInsets.zero,
+                minimumSize: const Size(0, 32),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _EmptyDataCard extends StatelessWidget {
+  const _EmptyDataCard({this.onSync});
+
+  final Future<void> Function()? onSync;
 
   @override
   Widget build(BuildContext context) {
     return SurfaceCard(
-      onTap: onTap,
-      child: Row(
+      color: sandTint,
+      borderColor: sandTint,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: claySoft,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child:
-                const Icon(Icons.local_cafe_rounded, size: 19, color: clayDeep),
-          ),
-          const SizedBox(width: 11),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Giá ${price.ten.toLowerCase()} hôm nay',
-                  style: const TextStyle(fontSize: 11.5, color: muted),
+          const Row(
+            children: [
+              Icon(Icons.inbox_outlined, size: 18, color: clay),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Sổ chưa có số liệu',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: ink,
+                  ),
                 ),
-                const SizedBox(height: 2),
-                Row(
-                  children: [
-                    Text(
-                      '${formatVnd(price.gia)} đ/kg',
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: ink,
-                      ),
-                    ),
-                    const SizedBox(width: 7),
-                    TrendChip(value: price.thayDoi),
-                  ],
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
-          const Icon(Icons.chevron_right_rounded, size: 18, color: graphite),
+          const SizedBox(height: 6),
+          const Text(
+            'Mọi con số trên trang này được tính trực tiếp từ các khoản chi và đợt '
+            'thu hoạch bạn ghi. Chưa có bản ghi nào nên tất cả đang bằng 0.',
+            style: TextStyle(fontSize: 10.5, color: muted, height: 1.5),
+          ),
+          const SizedBox(height: 10),
+          GhostAction(
+            label: 'Đồng bộ dữ liệu từ máy chủ',
+            icon: Icons.sync_rounded,
+            onPressed: () async {
+              final sync = onSync;
+              if (sync != null) await sync();
+            },
+          ),
         ],
+      ),
+    );
+  }
+}
+
+class _LinkRow extends StatelessWidget {
+  const _LinkRow({
+    required this.icon,
+    required this.title,
+    required this.caption,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String caption;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 11),
+        child: Row(
+          children: [
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: claySoft,
+                borderRadius: BorderRadius.circular(9),
+              ),
+              child: Icon(icon, size: 17, color: clayDeep),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: ink,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    caption,
+                    style: const TextStyle(fontSize: 9.5, color: muted),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right_rounded, size: 17, color: graphite),
+          ],
+        ),
       ),
     );
   }

@@ -5,7 +5,9 @@ import '../../data/app_scope.dart';
 import '../../data/app_store.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/money.dart';
+import '../widgets/price_board.dart';
 import '../widgets/ui_kit.dart';
+import 'price_detail_screen.dart';
 
 class CompareScreen extends StatefulWidget {
   const CompareScreen({super.key, this.showBack = true});
@@ -84,7 +86,6 @@ class _CompareScreenState extends State<CompareScreen> {
                     size: 20, color: ink),
               ),
             ),
-            const DemoSourceBar(),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
@@ -142,6 +143,22 @@ class _CompareScreenState extends State<CompareScreen> {
                     const SizedBox(height: 18),
                     const SectionHeader(title: 'Cách tính quy đổi'),
                     _FormulaCard(previous: left, current: right, store: store),
+                    const SizedBox(height: 18),
+                    const SectionHeader(title: 'Giá cà phê tham khảo'),
+                    const PriceBoard(
+                      title: 'Giá tham khảo khi quyết toán',
+                      limit: 3,
+                    ),
+                    const SizedBox(height: 10),
+                    GhostAction(
+                      label: 'Xem chi tiết giá theo nguồn',
+                      icon: Icons.trending_up_rounded,
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const PriceDetailScreen(),
+                        ),
+                      ),
+                    ),
                   ],
                 ],
               ),

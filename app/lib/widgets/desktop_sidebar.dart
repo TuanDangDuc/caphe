@@ -10,12 +10,12 @@ class DesktopSidebar extends StatelessWidget {
     super.key,
     required this.selectedIndex,
     required this.onSelect,
-    required this.onLogout,
+    this.onLogout,
   });
 
   final int selectedIndex;
   final ValueChanged<int> onSelect;
-  final VoidCallback onLogout;
+  final VoidCallback? onLogout;
 
   @override
   Widget build(BuildContext context) {
@@ -65,53 +65,16 @@ class DesktopSidebar extends StatelessWidget {
             child: ListView(
               padding: const EdgeInsets.symmetric(horizontal: 12),
               children: [
-                for (var index = 0;
-                    index < destinations.length;
-                    index++)
+                for (var index = 0; index < destinations.length; index++)
                   _SidebarItem(
                     destination: destinations[index],
                     selected: selectedIndex == index,
                     onTap: () => onSelect(index),
                   ),
-                const SizedBox(height: 12),
-                const Divider(color: graphite),
-                const SizedBox(height: 6),
-                Material(
-                  color: Colors.transparent,
-                  borderRadius: BorderRadius.circular(9),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(9),
-                    onTap: onLogout,
-                    child: const Padding(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 12,
-                      ),
-child: Row(
-                        children: [
-                          Icon(
-                            Icons.logout_rounded,
-                            size: 18,
-                            color: statusRed,
-                          ),
-                          SizedBox(width: 11),
-                          Text(
-                            'Đăng xuất',
-                            style: TextStyle(
-                              color: statusRed,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
               ],
             ),
           ),
-Container(
+          Container(
             margin: const EdgeInsets.all(14),
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
@@ -119,7 +82,7 @@ Container(
               borderRadius: BorderRadius.circular(13),
               border: Border.all(color: graphite),
             ),
-            child: const Row(
+            child: Row(
               children: [
                 CircleAvatar(
                   radius: 17,
@@ -133,8 +96,8 @@ Container(
                     ),
                   ),
                 ),
-                SizedBox(width: 10),
-                Expanded(
+                const SizedBox(width: 10),
+                const Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -157,6 +120,17 @@ Container(
                     ],
                   ),
                 ),
+                if (onLogout != null)
+                  IconButton(
+                    tooltip: 'Đăng xuất',
+                    onPressed: onLogout,
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(
+                      Icons.logout_rounded,
+                      size: 17,
+                      color: muted,
+                    ),
+                  ),
               ],
             ),
           ),
@@ -182,24 +156,18 @@ class _SidebarItem extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 3),
       child: Material(
-        color: selected
-            ? forestLight.withOpacity(.45)
-            : Colors.transparent,
+        color:
+            selected ? forestLight.withValues(alpha: .45) : Colors.transparent,
         borderRadius: BorderRadius.circular(9),
         child: InkWell(
           borderRadius: BorderRadius.circular(9),
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 10,
-              vertical: 10,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
             child: Row(
               children: [
                 Icon(
-                  selected
-                      ? destination.selectedIcon
-                      : destination.icon,
+                  selected ? destination.selectedIcon : destination.icon,
                   size: 18,
                   color: selected ? irisGlow : muted,
                 ),
@@ -209,12 +177,10 @@ class _SidebarItem extends StatelessWidget {
                     destination.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-style: TextStyle(
+                    style: TextStyle(
                       color: selected ? forest : muted,
                       fontSize: 12,
-                      fontWeight: selected
-                          ? FontWeight.w600
-                          : FontWeight.w400,
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
                     ),
                   ),
                 ),
@@ -226,3 +192,5 @@ style: TextStyle(
     );
   }
 }
+
+

@@ -4,9 +4,11 @@ import 'dart:convert';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
+import '../../services/api/api_config.dart';
+
 class AuthService {
-  // Địa chỉ backend khi chạy Flutter trên Windows.
-  static const String baseUrl = 'http://localhost:8080';
+  // Địa chỉ backend: emulator Android tự dùng 10.0.2.2 thay cho localhost.
+  static String get baseUrl => ApiConfig.baseUrl;
 
   static const FlutterSecureStorage _storage =
       FlutterSecureStorage();

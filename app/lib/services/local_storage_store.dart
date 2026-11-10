@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
 abstract class LocalStorageStore {
   Future<String?> readString(String key);
   Future<void> writeString(String key, String value);
@@ -45,6 +47,24 @@ class MemoryLocalStore extends LocalStorageStore {
   Future<void> remove(String key) async {
     _data.remove(key);
   }
+}
+
+/// Lưu snapshot trên thiết bị bằng secure storage của hệ điều hành.
+class SecureStorageLocalStore extends LocalStorageStore {
+  SecureStorageLocalStore({FlutterSecureStorage? storage})
+      : _storage = storage ?? const FlutterSecureStorage();
+
+  final FlutterSecureStorage _storage;
+
+  @override
+  Future<String?> readString(String key) => _storage.read(key: key);
+
+  @override
+  Future<void> writeString(String key, String value) =>
+      _storage.write(key: key, value: value);
+
+  @override
+  Future<void> remove(String key) => _storage.delete(key: key);
 }
 
 class JsonFileLocalStore extends LocalStorageStore {

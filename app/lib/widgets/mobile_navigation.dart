@@ -18,7 +18,7 @@ class MobileNavigation extends StatelessWidget {
       height: 70,
       selectedIndex: selectedIndex.clamp(0, 3),
       backgroundColor: surfaceLift,
-      indicatorColor: forestLight.withOpacity(.35),
+      indicatorColor: forestLight.withValues(alpha: .35),
       onDestinationSelected: onSelect,
       destinations: const [
         NavigationDestination(
@@ -45,4 +45,5 @@ class MobileNavigation extends StatelessWidget {
     );
   }
 }
+
 
