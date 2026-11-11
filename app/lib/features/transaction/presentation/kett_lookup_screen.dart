@@ -76,38 +76,20 @@ class _KettLookupScreenState extends State<KettLookupScreen> {
                 const Text('TRA CỨU NHANH ĐỘ ẨM',
                     style: TextStyle(color: muted, fontSize: 9, fontWeight: FontWeight.w700, letterSpacing: 1)),
                 const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: doAmController,
-                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                        onChanged: (_) => _lookup(),
-                        onSubmitted: (_) => _lookup(),
-                        decoration: InputDecoration(
-                          labelText: 'Độ ẩm đo được (%)',
-                          hintText: '18.0',
-                          filled: true,
-                          fillColor: const Color(0xFFF5F4EF),
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: graphite)),
-                          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: graphite)),
-                          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: irisGlow)),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    FilledButton.icon(
-                      onPressed: _lookup,
-                      icon: const Icon(Icons.search_rounded, size: 18),
-                      label: const Text('Tra cứu'),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: forest,
-                        foregroundColor: surfaceLift,
-                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-                      ),
-                    ),
-                  ],
+                TextField(
+                  controller: doAmController,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  onChanged: (_) => _lookup(),
+                  decoration: InputDecoration(
+                    labelText: 'Độ ẩm đo được (%)',
+                    hintText: '18.0',
+                    filled: true,
+                    fillColor: const Color(0xFFF5F4EF),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: graphite)),
+                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: graphite)),
+                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: irisGlow)),
+                  ),
                 ),
                 if (_deduction != null) ...[
                   const SizedBox(height: 14),

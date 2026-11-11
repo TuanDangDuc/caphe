@@ -2,6 +2,7 @@
 import 'package:flutter/services.dart';
 
 import '../../ui/screens/app_shell.dart';
+import '../transaction/data/transaction_repository.dart';
 import 'auth_service.dart';
 
 enum LoginMethod {
@@ -126,19 +127,25 @@ Future<void> _sendOtp() async {
     setState(() => _isLoading = true);
 
     try {
+      final Map<String, dynamic> result;
       if (_loginMethod == LoginMethod.phone) {
-        await AuthService.verifyPhoneOtp(
+        result = await AuthService.verifyPhoneOtp(
           phone: _account,
           otp: otp,
         );
       } else {
-        await AuthService.verifyEmailOtp(
+        result = await AuthService.verifyEmailOtp(
           email: _account,
           otp: otp,
         );
       }
 
       if (!mounted) return;
+
+      if (result['success'] == true) {
+        await transactionRepo.syncNow();
+        if (!mounted) return;
+      }
 
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(

@@ -8,7 +8,7 @@ import '../features/partner/data/partner_mock_repository.dart';
 import '../features/partner/partner.dart';
 import '../features/production/data/production_mock_repository.dart';
 import '../features/production/production.dart';
-import '../features/transaction/data/transaction_mock_repository.dart';
+import '../features/transaction/data/transaction_repository.dart';
 import '../features/transaction/transaction.dart';
 import '../models/farm_record.dart';
 import '../models/price_closure.dart';

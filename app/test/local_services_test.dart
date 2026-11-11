@@ -1,3 +1,9 @@
+import 'package:caphe_app/features/transaction/data/transaction_api.dart';
+import 'package:caphe_app/features/transaction/data/transaction_repository.dart';
+import 'package:caphe_app/features/transaction/models/closure_source.dart';
+import 'package:caphe_app/features/transaction/models/price_settlement.dart';
+import 'package:caphe_app/features/transaction/models/season_settlement_snapshot.dart';
+import 'package:caphe_app/features/transaction/models/weighing_ticket.dart';
 import 'package:caphe_app/services/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -178,6 +184,278 @@ void main() {
       );
       expect(alert.shouldTriggerAlert, isTrue);
       expect(alert.surplusPerKg, 2000);
+    });
+  });
+
+  group('TransactionRepository local persist', () {
+    WeighingTicket ticket() => WeighingTicket(
+          id: 'pc-test',
+          muaVuId: 'mv-001',
+          daiLyId: 'dl-001',
+          tenDaiLy: 'Đại lý test',
+          tongSoCanKg: 1000,
+          doAmDoDuoc: 18,
+          khoiLuongThucNhanKg: 960,
+          donGiaGiaoDich: 38000,
+          thanhTien: 36480000,
+          ngayCan: DateTime(2025, 10, 31),
+        );
+
+    PriceSettlement settlement() => PriceSettlement(
+          id: 'cg-test',
+          daiLyId: 'dl-001',
+          muaVuId: 'mv-001',
+          tenDaiLy: 'Đại lý test',
+          khoiLuongChotKg: 500,
+          donGiaDaiLyChot: 38500,
+          tongTienBan: 19250000,
+          tienThucLinh: 18000000,
+          ngayChot: DateTime(2025, 11, 1),
+        );
+
+    test('starts empty without sample tickets', () async {
+      final repo = TransactionRepository(store: MemoryLocalStore());
+      await repo.load();
+      expect(repo.getTickets(), isEmpty);
+      expect(repo.getSettlements(), isEmpty);
+      expect(repo.getSeasonSettlements(), isEmpty);
+    });
+
+    test('survives reload from the same local store', () async {
+      final store = MemoryLocalStore();
+      final writer = TransactionRepository(store: store);
+      await writer.load();
+      await writer.addTicket(ticket());
+      await writer.addSettlement(settlement());
+
+      final reader = TransactionRepository(store: store);
+      await reader.load();
+      expect(reader.getTickets(), hasLength(1));
+      expect(reader.getTickets().first.tenDaiLy, 'Đại lý test');
+      expect(reader.getTickets().first.khoiLuongThucNhanKg, 960);
+      expect(reader.getSettlements(), hasLength(1));
+      expect(reader.getSettlements().first.tienThucLinh, 18000000);
+    });
+
+    test('delete is persisted', () async {
+      final store = MemoryLocalStore();
+      final writer = TransactionRepository(store: store);
+      await writer.addTicket(ticket());
+      await writer.deleteTicket('pc-test');
+
+      final reader = TransactionRepository(store: store);
+      await reader.load();
+      expect(reader.getTickets(), isEmpty);
+    });
+
+    test('pulls tickets that exist on server but not on device', () async {
+      final store = MemoryLocalStore();
+      final remote = MemoryTransactionApi(
+        tickets: [ticket().copyWith(id: 'server-pc')],
+        dealers: const [DealerRef(id: 'dl-1', tenDaiLy: 'Đại lý test')],
+        seasonIds: const ['mv-1'],
+      );
+      final repo = TransactionRepository(store: store, remote: remote);
+      await repo.load();
+      expect(repo.getTickets(), isEmpty);
+
+      await repo.syncNow();
+      expect(repo.getTickets().map((t) => t.id), contains('server-pc'));
+
+      final reader = TransactionRepository(store: store);
+      await reader.load();
+      expect(reader.getTickets().map((t) => t.id), contains('server-pc'));
+    });
+
+    test('deleted tickets are not pulled back from the server', () async {
+      final store = MemoryLocalStore();
+      const remoteId = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+      final remote = MemoryTransactionApi(
+        tickets: [ticket().copyWith(id: remoteId)],
+        dealers: const [DealerRef(id: 'dl-1', tenDaiLy: 'Đại lý test')],
+        seasonIds: const ['mv-1'],
+      );
+      final repo = TransactionRepository(store: store, remote: remote);
+      await repo.load();
+      await repo.syncNow();
+      expect(repo.getTickets(), hasLength(1));
+
+      await repo.deleteTicket(remoteId);
+      expect(repo.getTickets(), isEmpty);
+      expect(remote.tickets, isEmpty);
+
+      final reader = TransactionRepository(store: store, remote: remote);
+      await reader.load();
+      await reader.syncNow();
+      expect(reader.getTickets(), isEmpty);
+    });
+
+    test('updateTicket overwrites the same id after reload', () async {
+      final store = MemoryLocalStore();
+      final writer = TransactionRepository(store: store);
+      await writer.addTicket(ticket());
+      await writer.updateTicket(
+        ticket().copyWith(tenDaiLy: 'Đại lý đã sửa', donGiaGiaoDich: 40000),
+      );
+
+      final reader = TransactionRepository(store: store);
+      await reader.load();
+      expect(reader.getTickets(), hasLength(1));
+      expect(reader.getTickets().first.tenDaiLy, 'Đại lý đã sửa');
+      expect(reader.getTickets().first.donGiaGiaoDich, 40000);
+    });
+
+    test('remaining unsold kg subtracts closed settlements', () async {
+      final repo = TransactionRepository(store: MemoryLocalStore());
+      await repo.addTicket(ticket());
+      expect(repo.remainingUnsoldKg(), 960);
+      await repo.addSettlement(settlement());
+      expect(repo.remainingUnsoldKg(), 460);
+      expect(repo.totalClosedKg(), 500);
+    });
+
+    test('blocks closing more kg than a ticket still has', () async {
+      final repo = TransactionRepository(store: MemoryLocalStore());
+      await repo.addTicket(ticket());
+      expect(repo.ticketRemainingKg(ticket()), 960);
+
+      final over = repo.validateClosureSources([
+        const ClosureSourceLine(
+          loai: ClosureSourceLine.phieuCan,
+          id: 'pc-test',
+          ten: 'Đại lý test',
+          kg: 2000,
+        ),
+      ]);
+      expect(over, contains('quá tồn'));
+
+      await repo.addSettlement(
+        PriceSettlement(
+          id: 'cg-src',
+          daiLyId: 'dl-001',
+          muaVuId: 'mv-001',
+          tenDaiLy: 'Đại lý test',
+          khoiLuongChotKg: 400,
+          donGiaDaiLyChot: 38000,
+          tongTienBan: 15200000,
+          tienThucLinh: 15200000,
+          ngayChot: DateTime(2025, 11, 2),
+          nguonHang: const [
+            ClosureSourceLine(
+              loai: ClosureSourceLine.phieuCan,
+              id: 'pc-test',
+              ten: 'Đại lý test',
+              kg: 400,
+            ),
+          ],
+        ),
+      );
+      expect(repo.ticketRemainingKg(ticket()), 560);
+    });
+
+    test('deducts dealer warehouse and restores on delete', () async {
+      final repo = TransactionRepository(store: MemoryLocalStore());
+      repo.rememberWarehouseStock('dl-1', 1000);
+      expect(repo.warehouseRemainingKg('dl-1'), 1000);
+      await repo.addSettlement(
+        PriceSettlement(
+          id: 'cg-kho',
+          daiLyId: 'dl-1',
+          muaVuId: 'mv-1',
+          tenDaiLy: 'Kho',
+          khoiLuongChotKg: 200,
+          donGiaDaiLyChot: 38000,
+          tongTienBan: 7600000,
+          tienThucLinh: 7600000,
+          ngayChot: DateTime(2025, 11, 2),
+          nguonHang: const [
+            ClosureSourceLine(
+              loai: ClosureSourceLine.khoDaiLy,
+              id: 'dl-1',
+              ten: 'Kho',
+              kg: 200,
+            ),
+          ],
+        ),
+      );
+      expect(repo.warehouseRemainingKg('dl-1'), 800);
+      await repo.deleteSettlement('cg-kho');
+      expect(repo.warehouseRemainingKg('dl-1'), 1000);
+    });
+
+    test('sums interest recorded on real price closures', () async {
+      final repo = TransactionRepository(store: MemoryLocalStore());
+      await repo.addSettlement(settlement());
+      expect(repo.totalAccruedInterestOnClosures(), 0);
+      await repo.addSettlement(
+        PriceSettlement(
+          id: 'cg-lai',
+          daiLyId: 'dl-001',
+          muaVuId: 'mv-001',
+          tenDaiLy: 'Đại lý test',
+          khoiLuongChotKg: 100,
+          donGiaDaiLyChot: 38000,
+          tongTienBan: 3800000,
+          tienLaiPhatSinh: 250000,
+          tienThucLinh: 3550000,
+          ngayChot: DateTime(2025, 11, 2),
+        ),
+      );
+      expect(repo.totalAccruedInterestOnClosures(), 250000);
+    });
+
+    SeasonSettlementSnapshot season() => SeasonSettlementSnapshot(
+          id: 'qt-test',
+          muaVuId: 'mv-001',
+          tenVu: 'Vụ test',
+          calculatedAt: DateTime(2025, 11, 1),
+          report: const SeasonSettlementReport(
+            totalProductionCost: 1000,
+            totalAccruedLoanInterest: 0,
+            totalAllInCost: 1000,
+            totalGreenBeanKg: 10,
+            breakEvenPricePerKg: 100,
+            realizedRevenue: 2000,
+            unsoldInventoryKg: 0,
+            localReferencePricePerKg: 0,
+            unsoldInventoryValuation: 0,
+            totalSeasonValue: 2000,
+            realizedNetProfit: 1000,
+            estimatedTotalNetProfit: 1000,
+            roiPercent: 100,
+          ),
+        );
+
+    test('uploads local tickets that the server does not have', () async {
+      final store = MemoryLocalStore();
+      final remote = MemoryTransactionApi(
+        dealers: const [DealerRef(id: 'dl-1', tenDaiLy: 'Đại lý test')],
+        seasonIds: const ['mv-1'],
+      );
+      final repo = TransactionRepository(store: store, remote: remote);
+      await repo.addTicket(ticket());
+
+      expect(remote.tickets, hasLength(1));
+      expect(repo.getTickets().first.id, 'remote-ticket-0');
+      expect(remote.tickets.first.daiLyId, 'dl-1');
+      expect(remote.tickets.first.muaVuId, 'mv-1');
+    });
+
+    test('uploads season settlements and pulls missing ones', () async {
+      final store = MemoryLocalStore();
+      final remote = MemoryTransactionApi(
+        seasonIds: const ['aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'],
+        seasonSettlements: [
+          season().copyWith(id: 'server-qt'),
+        ],
+      );
+      final repo = TransactionRepository(store: store, remote: remote);
+      await repo.load();
+      await repo.syncNow();
+      expect(repo.getSeasonSettlements().map((s) => s.id), contains('server-qt'));
+
+      await repo.saveSeasonSettlement(season());
+      expect(remote.seasonSettlements.map((s) => s.id), contains('remote-qt-0'));
     });
   });
 }

@@ -6,19 +6,22 @@ import '../../utils/money.dart';
 import 'ui_kit.dart';
 import '../screens/price_detail_screen.dart';
 
-/// Khối giá cà phê tham khảo lấy từ API (mock hoặc backend Spring Boot).
-/// Dùng chung cho Trang chủ và màn So sánh mùa vụ.
+/// Khối giá cà phê tham khảo lấy từ API (Vanh).
+/// Dùng chung trang chủ, so sánh, phiếu cân và chốt giá.
 class PriceBoard extends StatefulWidget {
   const PriceBoard({
     super.key,
     this.title = 'Giá cà phê hôm nay',
     this.limit = 3,
     this.showOpenAll = true,
+    this.onPickPrice,
   });
 
   final String title;
   final int limit;
   final bool showOpenAll;
+  /// Nếu có: bấm một nguồn gợi ý đơn giá. Không tự ghi đè khi chưa bấm.
+  final ValueChanged<double>? onPickPrice;
 
   @override
   State<PriceBoard> createState() => _PriceBoardState();
@@ -96,15 +99,17 @@ class _PriceBoardState extends State<PriceBoard> {
                     style: TextStyle(fontSize: 10.5, color: muted),
                   ),
                 )
-              else if (failed)
+              else if (failed || sources.isEmpty)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   child: Row(
                     children: [
-                      const Expanded(
+                      Expanded(
                         child: Text(
-                          'Chưa lấy được giá từ nguồn tham khảo.',
-                          style: TextStyle(fontSize: 10.5, color: muted),
+                          failed
+                              ? 'Chưa lấy được giá từ nguồn tham khảo.'
+                              : 'Chưa có dữ liệu giá tham khảo.',
+                          style: const TextStyle(fontSize: 10.5, color: muted),
                         ),
                       ),
                       TextButton(
@@ -125,12 +130,17 @@ class _PriceBoardState extends State<PriceBoard> {
                     i < sources.length && i < widget.limit;
                     i++) ...[
                   if (i > 0) const Divider(height: 1),
-                  _QuoteRow(source: sources[i]),
+                  _QuoteRow(
+                    source: sources[i],
+                    onPickPrice: widget.onPickPrice,
+                  ),
                 ],
               const SizedBox(height: 4),
-              const Text(
-                'Giá tham khảo từ nguồn công khai, không phải giá chốt của vườn.',
-                style: TextStyle(fontSize: 9, color: graphite),
+              Text(
+                widget.onPickPrice == null
+                    ? 'Giá tham khảo từ nguồn công khai, không phải giá chốt của vườn.'
+                    : 'Bấm một nguồn để gợi ý đơn giá. Không tự ghi đè giá đang nhập.',
+                style: const TextStyle(fontSize: 9, color: graphite),
               ),
             ],
           ),
@@ -141,20 +151,28 @@ class _PriceBoardState extends State<PriceBoard> {
 }
 
 class _QuoteRow extends StatelessWidget {
-  const _QuoteRow({required this.source});
+  const _QuoteRow({required this.source, this.onPickPrice});
 
   final CoffeePriceSource source;
+  final ValueChanged<double>? onPickPrice;
 
   @override
   Widget build(BuildContext context) {
     final quote = source.mainQuote;
+    final price = quote?.price ?? 0;
     return InkWell(
       borderRadius: BorderRadius.circular(8),
-      onTap: () => Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => PriceDetailScreen(source: source),
-        ),
-      ),
+      onTap: () {
+        if (onPickPrice != null && price > 0) {
+          onPickPrice!(price);
+          return;
+        }
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => PriceDetailScreen(source: source),
+          ),
+        );
+      },
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 9),
         child: Row(

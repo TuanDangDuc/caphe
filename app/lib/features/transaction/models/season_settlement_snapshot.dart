@@ -15,4 +15,48 @@ class SeasonSettlementSnapshot {
   final String tenVu;
   final DateTime calculatedAt;
   final SeasonSettlementReport report;
+
+  Map<String, dynamic> toRequestJson() => {
+        'muaVuId': muaVuId,
+        'tenVu': tenVu,
+        'calculatedAt': calculatedAt.toUtc().toIso8601String(),
+        ...report.toJson(),
+      };
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'muaVuId': muaVuId,
+        'tenVu': tenVu,
+        'calculatedAt': calculatedAt.toIso8601String(),
+        'report': report.toJson(),
+      };
+
+  factory SeasonSettlementSnapshot.fromJson(Map<String, dynamic> json) {
+    final rawReport = json['report'];
+    final reportMap = rawReport is Map<String, dynamic>
+        ? rawReport
+        : Map<String, dynamic>.from(rawReport as Map? ?? const {});
+    return SeasonSettlementSnapshot(
+      id: json['id']?.toString() ?? '',
+      muaVuId: json['muaVuId']?.toString() ?? '',
+      tenVu: json['tenVu']?.toString() ?? '',
+      calculatedAt:
+          DateTime.tryParse(json['calculatedAt']?.toString() ?? '') ??
+              DateTime.fromMillisecondsSinceEpoch(0),
+      report: SeasonSettlementReport.fromJson(reportMap),
+    );
+  }
+
+  SeasonSettlementSnapshot copyWith({
+    String? id,
+    String? muaVuId,
+    String? tenVu,
+  }) =>
+      SeasonSettlementSnapshot(
+        id: id ?? this.id,
+        muaVuId: muaVuId ?? this.muaVuId,
+        tenVu: tenVu ?? this.tenVu,
+        calculatedAt: calculatedAt,
+        report: report,
+      );
 }

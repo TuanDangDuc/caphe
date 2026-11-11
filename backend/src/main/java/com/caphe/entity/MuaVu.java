@@ -68,4 +68,12 @@ public class MuaVu {
     @JsonManagedReference
     private List<NhatKyChiPhi> nhatKyChiPhis;
 
+    @OneToMany(
+            mappedBy = "muaVu",
+            cascade = CascadeType.ALL,
+            orphanRemoval = true
+    )
+    @JsonManagedReference
+    private List<BangQuyetToanVu> bangQuyetToanVus;
+
 }

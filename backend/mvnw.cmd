@@ -28,6 +28,8 @@
 @REM ----------------------------------------------------------------------------
 
 @IF "%__MVNW_ARG0_NAME__%"=="" (SET __MVNW_ARG0_NAME__=%~nx0)
+@REM Dùng JDK ghi trong .mvn/jdk-win.txt (Java 21) thay vì Java 17 mặc định của máy.
+@IF EXIST "%~dp0.mvn\jdk-win.txt" FOR /F "usebackq delims=" %%J IN ("%~dp0.mvn\jdk-win.txt") DO @SET "JAVA_HOME=%%J"
 @SET __MVNW_CMD__=
 @SET __MVNW_ERROR__=
 @SET __MVNW_PSMODULEP_SAVE=%PSModulePath%

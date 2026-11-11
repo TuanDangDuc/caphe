@@ -4,11 +4,14 @@ import 'package:flutter/services.dart';
 import '../../../services/weighing_calculator_service.dart';
 import '../../../theme/app_theme.dart';
 import '../../../utils/formatters.dart';
-import '../data/transaction_mock_repository.dart';
+import '../data/transaction_repository.dart';
 import '../models/weighing_ticket.dart';
+import '../../../ui/widgets/price_board.dart';
 
 class WeighingForm extends StatefulWidget {
-  const WeighingForm({super.key});
+  const WeighingForm({super.key, this.existing});
+
+  final WeighingTicket? existing;
 
   @override
   State<WeighingForm> createState() => _WeighingFormState();
@@ -28,6 +31,7 @@ class _WeighingFormState extends State<WeighingForm> {
   bool coTruBi = false;
   bool coDuDi = false;
   String loaiXuLy = 'KY_GUI';
+  String? _formError;
 
   static const loaiOptions = <String, String>{
     'BAN_NGAY': 'Bán ngay',
@@ -41,8 +45,12 @@ class _WeighingFormState extends State<WeighingForm> {
   double get trongLuongBao =>
       double.tryParse(trongLuongBaoController.text.trim().replaceAll(',', '.')) ??
       0;
-  double get doAm =>
-      double.tryParse(doAmController.text.trim().replaceAll(',', '.')) ?? 18.0;
+  double? get doAm {
+    final raw = doAmController.text.trim();
+    if (raw.isEmpty) return null;
+    return double.tryParse(raw.replaceAll(',', '.'));
+  }
+
   double get doTap =>
       double.tryParse(doTapController.text.trim().replaceAll(',', '.')) ?? 0;
   double get donGia =>
@@ -59,17 +67,46 @@ class _WeighingFormState extends State<WeighingForm> {
   }
 
   WeighingCalculationResult? get _result {
-    if (tongCan <= 0) return null;
+    final moisture = doAm;
+    if (tongCan <= 0 || moisture == null) return null;
     return _calculator.calculateWeighing(
       tongSoCanKg: tongCan,
       coTruBi: coTruBi,
       soLuongBao: soLuongBao,
       trongLuongVoBao: trongLuongBao,
-      doAmDoDuoc: doAm,
+      doAmDoDuoc: moisture,
       doTapDoDuoc: doTap,
       overrideActualDeductionKg: kgTruThucTeOverride,
       donGiaGiaoDich: donGia,
     );
+  }
+
+  String _fmtNum(double value) {
+    if (value == value.roundToDouble()) return value.round().toString();
+    return value.toString();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    final ticket = widget.existing;
+    if (ticket == null) return;
+    tenDaiLyController.text = ticket.tenDaiLy;
+    loaiXuLy = ticket.loaiXuLy;
+    tongCanController.text = _fmtNum(ticket.tongSoCanKg);
+    coTruBi = ticket.coTruBi;
+    soLuongBaoController.text =
+        ticket.soLuongBao > 0 ? _fmtNum(ticket.soLuongBao) : '';
+    trongLuongBaoController.text =
+        ticket.trongLuongVoBao > 0 ? _fmtNum(ticket.trongLuongVoBao) : '';
+    doAmController.text = _fmtNum(ticket.doAmDoDuoc);
+    doTapController.text =
+        ticket.doTapDoDuoc > 0 ? _fmtNum(ticket.doTapDoDuoc) : '';
+    donGiaController.text = ticket.donGiaGiaoDich.round().toString();
+    coDuDi = ticket.coDuDiTruChuan;
+    if (ticket.coDuDiTruChuan && ticket.soKyTruThucTe > 0) {
+      kgTruThucTeController.text = _fmtNum(ticket.soKyTruThucTe);
+    }
   }
 
   @override
@@ -85,32 +122,43 @@ class _WeighingFormState extends State<WeighingForm> {
     super.dispose();
   }
 
+  void _touch() {
+    setState(() => _formError = null);
+  }
+
   void _save() {
+    if (tongCan <= 0) {
+      setState(() => _formError = 'Nhập tổng cân (kg).');
+      return;
+    }
+    if (doAm == null) {
+      setState(() => _formError = 'Nhập độ ẩm (%).');
+      return;
+    }
+    if (donGia <= 0) {
+      setState(() => _formError = 'Nhập đơn giá (đ/kg).');
+      return;
+    }
     final result = _result;
-    if (result == null || donGia <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Nhập khối lượng cân và đơn giá hợp lệ.'),
-        ),
-      );
+    if (result == null) {
+      setState(() => _formError = 'Nhập tổng cân (kg).');
       return;
     }
     if (!result.isMoistureInKettRange && kgTruThucTeOverride == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
+      setState(
+        () => _formError =
             'Độ ẩm ngoài bảng Kett — bật dư dị hoặc nhập kg trừ thỏa thuận.',
-          ),
-        ),
       );
       return;
     }
+    setState(() => _formError = null);
+    final existing = widget.existing;
     Navigator.pop(
       context,
       WeighingTicket(
-        id: transactionRepo.generateId('pc'),
-        muaVuId: 'mv-001',
-        daiLyId: 'dl-001',
+        id: existing?.id ?? transactionRepo.generateId('pc'),
+        muaVuId: existing?.muaVuId ?? '',
+        daiLyId: existing?.daiLyId ?? '',
         tenDaiLy: tenDaiLyController.text.trim(),
         tongSoCanKg: result.tongSoCanKg,
         coTruBi: result.coTruBi,
@@ -125,12 +173,10 @@ class _WeighingFormState extends State<WeighingForm> {
         donGiaGiaoDich: result.donGiaGiaoDich,
         thanhTien: result.thanhTien,
         loaiXuLy: loaiXuLy,
-        ngayCan: DateTime.now(),
+        ngayCan: existing?.ngayCan ?? DateTime.now(),
       ),
     );
   }
-
-  void _touch() => setState(() {});
 
   @override
   Widget build(BuildContext context) {
@@ -164,9 +210,9 @@ class _WeighingFormState extends State<WeighingForm> {
                     ),
                   ),
                 ),
-                const Text(
-                  'Tạo phiếu cân',
-                  style: TextStyle(
+                Text(
+                  widget.existing == null ? 'Tạo phiếu cân' : 'Sửa phiếu cân',
+                  style: const TextStyle(
                     color: ink,
                     fontSize: 18,
                     fontWeight: FontWeight.w800,
@@ -177,7 +223,16 @@ class _WeighingFormState extends State<WeighingForm> {
                   'Hệ thống tra bảng Kett II và trừ tạp — không tự tính trên form.',
                   style: TextStyle(color: muted, fontSize: 10),
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 12),
+                PriceBoard(
+                  title: 'Giá tham khảo',
+                  showOpenAll: true,
+                  onPickPrice: (price) {
+                    donGiaController.text = price.round().toString();
+                    _touch();
+                  },
+                ),
+                const SizedBox(height: 16),
                 _label('Tên đại lý'),
                 TextField(
                   controller: tenDaiLyController,
@@ -206,7 +261,10 @@ class _WeighingFormState extends State<WeighingForm> {
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
                   onChanged: (_) => _touch(),
-                  decoration: _dec('Vd: 1300'),
+                  decoration: _dec(
+                    'Vd: 1300',
+                    error: _formError == 'Nhập tổng cân (kg).',
+                  ),
                 ),
                 const SizedBox(height: 14),
                 Container(
@@ -304,8 +362,12 @@ class _WeighingFormState extends State<WeighingForm> {
                             keyboardType: const TextInputType.numberWithOptions(
                               decimal: true,
                             ),
+                            autofillHints: const [],
                             onChanged: (_) => _touch(),
-                            decoration: _dec('Vd: 18,0'),
+                            decoration: _dec(
+                              'Bắt buộc',
+                              error: _formError == 'Nhập độ ẩm (%).',
+                            ),
                           ),
                         ],
                       ),
@@ -370,12 +432,23 @@ class _WeighingFormState extends State<WeighingForm> {
                   keyboardType: TextInputType.number,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                   onChanged: (_) => _touch(),
-                  decoration: _dec('Vd: 38000'),
+                  decoration: _dec(
+                    'Vd: 38000',
+                    error: _formError == 'Nhập đơn giá (đ/kg).',
+                  ),
                 ),
                 if (result != null) ...[
                   const SizedBox(height: 16),
                   _buildResult(result),
                   const SizedBox(height: 16),
+                ],
+                if (_formError != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    _formError!,
+                    style: const TextStyle(fontSize: 12, color: statusRed),
+                  ),
+                  const SizedBox(height: 8),
                 ],
                 SizedBox(
                   width: double.infinity,
@@ -386,7 +459,11 @@ class _WeighingFormState extends State<WeighingForm> {
                       foregroundColor: surfaceLift,
                       padding: const EdgeInsets.symmetric(vertical: 14),
                     ),
-                    child: const Text('Lưu phiếu cân'),
+                    child: Text(
+                      widget.existing == null
+                          ? 'Lưu phiếu cân'
+                          : 'Cập nhật phiếu cân',
+                    ),
                   ),
                 ),
               ],
@@ -409,7 +486,7 @@ class _WeighingFormState extends State<WeighingForm> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            'KẾT QUẢ QUY CHUẨN',
+            'CHI TIẾT TÍNH',
             style: TextStyle(
               color: muted,
               fontSize: 9,
@@ -417,14 +494,25 @@ class _WeighingFormState extends State<WeighingForm> {
               letterSpacing: 1,
             ),
           ),
+          const SizedBox(height: 8),
+          const Text(
+            'Tịnh = tổng cân − bì. Thực nhận = tịnh − kg trừ. Thành tiền = thực nhận × đơn giá.',
+            style: TextStyle(fontSize: 10, color: muted, height: 1.35),
+          ),
           const SizedBox(height: 10),
+          _calcRow('Tổng cân', '${r.tongSoCanKg.toStringAsFixed(1)} kg'),
+          if (r.coTruBi)
+            _calcRow(
+              'Trừ bì (${_fmtNum(r.soLuongBao)} bao × ${_fmtNum(r.trongLuongVoBao)} kg)',
+              '−${r.tongBiKg.toStringAsFixed(1)} kg',
+            ),
           _calcRow('Khối lượng tịnh', '${r.khoiLuongTinhKg.toStringAsFixed(1)} kg'),
           if (r.tyLeTruAmChuanPhanTram != null)
             _calcRow(
               'Trừ ẩm Kett',
               '−${r.soKyTruAmChuanKg.toStringAsFixed(1)} kg (${r.tyLeTruAmChuanPhanTram!.toStringAsFixed(2)}%)',
             )
-          else if (doAm >= 25)
+          else if ((doAm ?? 0) >= 25)
             _calcRow('Trừ ẩm', 'Ngoài bảng tra', error: true),
           if (r.tyLeTruTapChuanPhanTram > 0)
             _calcRow(
@@ -450,7 +538,7 @@ class _WeighingFormState extends State<WeighingForm> {
           ),
           if (donGia > 0)
             _calcRow(
-              'Thành tiền',
+              'Thành tiền (${r.khoiLuongThucNhanKg.toStringAsFixed(1)} × ${formatCurrency(r.donGiaGiaoDich)})',
               '${formatCurrency(r.thanhTien)} đ',
               bold: true,
             ),
@@ -505,7 +593,8 @@ class _WeighingFormState extends State<WeighingForm> {
         ),
       );
 
-  InputDecoration _dec(String hint, {String? suffix}) => InputDecoration(
+  InputDecoration _dec(String hint, {String? suffix, bool error = false}) =>
+      InputDecoration(
         hintText: hint,
         hintStyle: const TextStyle(color: muted, fontSize: 11),
         suffixText: suffix,
@@ -516,15 +605,15 @@ class _WeighingFormState extends State<WeighingForm> {
             const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(color: hairline),
+          borderSide: BorderSide(color: error ? statusRed : hairline),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(color: hairline),
+          borderSide: BorderSide(color: error ? statusRed : hairline),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(color: clay),
+          borderSide: BorderSide(color: error ? statusRed : clay),
         ),
       );
 }

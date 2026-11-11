@@ -1,7 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
+import 'kv_stub.dart' if (dart.library.html) 'kv_web.dart' as kv;
 
 abstract class LocalStorageStore {
   Future<String?> readString(String key);
@@ -46,6 +49,41 @@ class MemoryLocalStore extends LocalStorageStore {
   @override
   Future<void> remove(String key) async {
     _data.remove(key);
+  }
+}
+
+/// Chrome dùng localStorage; Windows/mobile dùng secure storage.
+class DurableLocalStore extends LocalStorageStore {
+  DurableLocalStore({LocalStorageStore? fallback})
+      : _fallback = fallback ?? SecureStorageLocalStore();
+
+  final LocalStorageStore _fallback;
+
+  @override
+  Future<String?> readString(String key) async {
+    if (kIsWeb) {
+      final web = kv.kvRead(key);
+      if (web != null) return web;
+    }
+    return _fallback.readString(key);
+  }
+
+  @override
+  Future<void> writeString(String key, String value) async {
+    if (kIsWeb) {
+      kv.kvWrite(key, value);
+      return;
+    }
+    await _fallback.writeString(key, value);
+  }
+
+  @override
+  Future<void> remove(String key) async {
+    if (kIsWeb) {
+      kv.kvRemove(key);
+      return;
+    }
+    await _fallback.remove(key);
   }
 }
 

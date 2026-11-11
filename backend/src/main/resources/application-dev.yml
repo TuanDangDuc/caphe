@@ -1,6 +1,6 @@
 spring:
   datasource:
-    url: jdbc:postgresql://103.47.225.125:9093/cf_db
+    url: jdbc:postgresql://103.47.225.125:9093/cf_db?options=-c%20TimeZone=UTC
     username: postgres
     password: 1234
     driver-class-name: org.postgresql.Driver

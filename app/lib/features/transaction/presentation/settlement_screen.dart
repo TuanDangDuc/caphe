@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../theme/app_theme.dart';
 import '../../../utils/formatters.dart';
-import '../data/transaction_mock_repository.dart';
+import '../data/transaction_repository.dart';
 import '../models/price_settlement.dart';
 
 class SettlementScreen extends StatefulWidget {
@@ -78,7 +78,10 @@ class _SettlementScreenState extends State<SettlementScreen> {
             for (final s in _settlements) ...[
               _SettlementCard(
                 settlement: s,
-                onDelete: () => setState(() => transactionRepo.deleteSettlement(s.id)),
+                onDelete: () async {
+                  await transactionRepo.deleteSettlement(s.id);
+                  if (mounted) setState(() {});
+                },
               ),
               const SizedBox(height: 10),
             ],

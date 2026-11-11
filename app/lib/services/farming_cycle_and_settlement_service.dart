@@ -110,6 +110,44 @@ class SeasonSettlementReport {
   final double realizedNetProfit;
   final double estimatedTotalNetProfit;
   final double roiPercent;
+
+  Map<String, dynamic> toJson() => {
+        'totalProductionCost': totalProductionCost,
+        'totalAccruedLoanInterest': totalAccruedLoanInterest,
+        'totalAllInCost': totalAllInCost,
+        'totalGreenBeanKg': totalGreenBeanKg,
+        'breakEvenPricePerKg': breakEvenPricePerKg,
+        'realizedRevenue': realizedRevenue,
+        'unsoldInventoryKg': unsoldInventoryKg,
+        'localReferencePricePerKg': localReferencePricePerKg,
+        'unsoldInventoryValuation': unsoldInventoryValuation,
+        'totalSeasonValue': totalSeasonValue,
+        'realizedNetProfit': realizedNetProfit,
+        'estimatedTotalNetProfit': estimatedTotalNetProfit,
+        'roiPercent': roiPercent,
+      };
+
+  factory SeasonSettlementReport.fromJson(Map<String, dynamic> json) =>
+      SeasonSettlementReport(
+        totalProductionCost: _asDouble(json['totalProductionCost']),
+        totalAccruedLoanInterest: _asDouble(json['totalAccruedLoanInterest']),
+        totalAllInCost: _asDouble(json['totalAllInCost']),
+        totalGreenBeanKg: _asDouble(json['totalGreenBeanKg']),
+        breakEvenPricePerKg: _asDouble(json['breakEvenPricePerKg']),
+        realizedRevenue: _asDouble(json['realizedRevenue']),
+        unsoldInventoryKg: _asDouble(json['unsoldInventoryKg']),
+        localReferencePricePerKg: _asDouble(json['localReferencePricePerKg']),
+        unsoldInventoryValuation: _asDouble(json['unsoldInventoryValuation']),
+        totalSeasonValue: _asDouble(json['totalSeasonValue']),
+        realizedNetProfit: _asDouble(json['realizedNetProfit']),
+        estimatedTotalNetProfit: _asDouble(json['estimatedTotalNetProfit']),
+        roiPercent: _asDouble(json['roiPercent']),
+      );
+}
+
+double _asDouble(dynamic value) {
+  if (value is num) return value.toDouble();
+  return double.tryParse(value?.toString() ?? '') ?? 0;
 }
 
 class MarketPriceAlertResult {

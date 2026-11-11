@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
+import '../../../services/weighing_calculator_service.dart';
 import '../../../theme/app_theme.dart';
 import '../../../utils/formatters.dart';
-import '../data/transaction_mock_repository.dart';
+import '../data/transaction_repository.dart';
 import '../models/weighing_ticket.dart';
 import 'weighing_form.dart';
 
@@ -19,16 +20,20 @@ class _WeighingScreenState extends State<WeighingScreen> {
   double get totalKg => _tickets.fold(0.0, (sum, t) => sum + t.khoiLuongThucNhanKg);
   double get totalRevenue => _tickets.fold(0.0, (sum, t) => sum + t.thanhTien);
 
-  Future<void> _openForm() async {
+  Future<void> _openForm({WeighingTicket? existing}) async {
     final result = await showModalBottomSheet<WeighingTicket>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => const WeighingForm(),
+      builder: (_) => WeighingForm(existing: existing),
     );
-    if (result != null) {
-      setState(() => transactionRepo.addTicket(result));
+    if (result == null) return;
+    if (existing == null) {
+      await transactionRepo.addTicket(result);
+    } else {
+      await transactionRepo.updateTicket(result);
     }
+    if (mounted) setState(() {});
   }
 
   @override
@@ -37,36 +42,34 @@ class _WeighingScreenState extends State<WeighingScreen> {
     return Scaffold(
       backgroundColor: paper,
       body: ListView(
-        padding: EdgeInsets.fromLTRB(p, 24, p, 30),
+        padding: EdgeInsets.fromLTRB(p, widget.isWide ? 24 : 8, p, 30),
         children: [
           if (widget.isWide) ...[
             const Text('GIAO DỊCH',
                 style: TextStyle(color: muted, fontSize: 9, fontWeight: FontWeight.w700, letterSpacing: 1.1)),
             const SizedBox(height: 6),
-            Row(
-              children: [
-                const Expanded(
-                  child: Text('Phiếu cân',
-                      style: TextStyle(color: forest, fontSize: 24, fontWeight: FontWeight.w800)),
-                ),
-                FilledButton.icon(
-                  onPressed: _openForm,
-                  icon: const Icon(Icons.add_rounded, size: 18),
-                  label: const Text('Tạo phiếu cân'),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: forest,
-                    foregroundColor: surfaceLift,
-                    side: const BorderSide(color: graphite),
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                  ),
-                ),
-              ],
-            ),
+            const Text('Phiếu cân',
+                style: TextStyle(color: forest, fontSize: 24, fontWeight: FontWeight.w800)),
             const SizedBox(height: 4),
             const Text('Ghi nhận khối lượng cà phê cân nhận, tự động trừ bì và tra Barem Kett II.',
                 style: TextStyle(color: muted, fontSize: 11)),
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
           ],
+          Align(
+            alignment: Alignment.centerRight,
+            child: FilledButton.icon(
+              onPressed: _openForm,
+              icon: const Icon(Icons.add_rounded, size: 18),
+              label: const Text('Tạo phiếu cân'),
+              style: FilledButton.styleFrom(
+                backgroundColor: forest,
+                foregroundColor: surfaceLift,
+                side: const BorderSide(color: graphite),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
           if (_tickets.isNotEmpty) ...[
             Row(
               children: [
@@ -97,22 +100,16 @@ class _WeighingScreenState extends State<WeighingScreen> {
             for (final ticket in _tickets) ...[
               _TicketCard(
                 ticket: ticket,
-                onDelete: () => setState(() => transactionRepo.deleteTicket(ticket.id)),
+                onEdit: () => _openForm(existing: ticket),
+                onDelete: () async {
+                  await transactionRepo.deleteTicket(ticket.id);
+                  if (mounted) setState(() {});
+                },
               ),
               const SizedBox(height: 10),
             ],
-          if (!widget.isWide) const SizedBox(height: 80),
         ],
       ),
-      floatingActionButton: widget.isWide
-          ? null
-          : FloatingActionButton(
-              onPressed: _openForm,
-              backgroundColor: forest,
-              foregroundColor: surfaceLift,
-              shape: const CircleBorder(side: BorderSide(color: graphite)),
-              child: const Icon(Icons.add_rounded),
-            ),
     );
   }
 
@@ -168,10 +165,24 @@ class _WeighingScreenState extends State<WeighingScreen> {
       );
 }
 
-class _TicketCard extends StatelessWidget {
-  const _TicketCard({required this.ticket, required this.onDelete});
+class _TicketCard extends StatefulWidget {
+  const _TicketCard({
+    required this.ticket,
+    required this.onEdit,
+    required this.onDelete,
+  });
   final WeighingTicket ticket;
+  final VoidCallback onEdit;
   final VoidCallback onDelete;
+
+  @override
+  State<_TicketCard> createState() => _TicketCardState();
+}
+
+class _TicketCardState extends State<_TicketCard> {
+  bool _open = false;
+
+  WeighingTicket get ticket => widget.ticket;
 
   @override
   Widget build(BuildContext context) {
@@ -211,9 +222,17 @@ class _TicketCard extends StatelessWidget {
                   ],
                 ),
               ),
-              GestureDetector(
-                onTap: onDelete,
-                child: const Icon(Icons.close_rounded, size: 18, color: muted),
+              IconButton(
+                tooltip: 'Sửa phiếu',
+                onPressed: widget.onEdit,
+                icon: const Icon(Icons.edit_outlined, size: 18, color: forest),
+                visualDensity: VisualDensity.compact,
+              ),
+              IconButton(
+                tooltip: 'Xóa phiếu',
+                onPressed: widget.onDelete,
+                icon: const Icon(Icons.close_rounded, size: 18, color: muted),
+                visualDensity: VisualDensity.compact,
               ),
             ],
           ),
@@ -238,12 +257,65 @@ class _TicketCard extends StatelessWidget {
               children: [
                 const Icon(Icons.payments_rounded, color: forest, size: 15),
                 const SizedBox(width: 8),
-                Text(
-                  '${formatCurrency(ticket.thanhTien)} đ  ·  Đơn giá: ${formatCurrency(ticket.donGiaGiaoDich)} đ/kg',
-                  style: const TextStyle(color: forest, fontSize: 11, fontWeight: FontWeight.w700),
+                Expanded(
+                  child: Text(
+                    '${formatCurrency(ticket.thanhTien)} đ  ·  Đơn giá: ${formatCurrency(ticket.donGiaGiaoDich)} đ/kg',
+                    style: const TextStyle(color: forest, fontSize: 11, fontWeight: FontWeight.w700),
+                  ),
                 ),
               ],
             ),
+          ),
+          TextButton(
+            onPressed: () => setState(() => _open = !_open),
+            child: Text(
+              _open ? 'Ẩn chi tiết tính' : 'Xem chi tiết tính',
+              style: const TextStyle(fontSize: 11),
+            ),
+          ),
+          if (_open) _detail(),
+        ],
+      ),
+    );
+  }
+
+  Widget _detail() {
+    final r = WeighingCalculatorService().calculateWeighing(
+      tongSoCanKg: ticket.tongSoCanKg,
+      coTruBi: ticket.coTruBi,
+      soLuongBao: ticket.soLuongBao,
+      trongLuongVoBao: ticket.trongLuongVoBao,
+      doAmDoDuoc: ticket.doAmDoDuoc,
+      doTapDoDuoc: ticket.doTapDoDuoc,
+      overrideActualDeductionKg:
+          ticket.coDuDiTruChuan ? ticket.soKyTruThucTe : null,
+      donGiaGiaoDich: ticket.donGiaGiaoDich,
+    );
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Tịnh = tổng cân − bì. Thực nhận = tịnh − kg trừ. Thành tiền = thực nhận × đơn giá.',
+            style: TextStyle(fontSize: 10, color: muted, height: 1.35),
+          ),
+          const SizedBox(height: 8),
+          _stat('Tịnh', '${r.khoiLuongTinhKg.toStringAsFixed(1)} kg'),
+          if (r.tyLeTruAmChuanPhanTram != null)
+            _stat(
+              'Trừ ẩm Kett',
+              '−${r.soKyTruAmChuanKg.toStringAsFixed(1)} kg (${r.tyLeTruAmChuanPhanTram!.toStringAsFixed(2)}%)',
+            ),
+          if (r.tyLeTruTapChuanPhanTram > 0)
+            _stat(
+              'Trừ tạp',
+              '−${r.soKyTruTapChuanKg.toStringAsFixed(1)} kg',
+            ),
+          _stat('Kg trừ thực tế', '${r.soKyTruThucTe.toStringAsFixed(1)} kg'),
+          _stat(
+            'Thành tiền',
+            '${r.khoiLuongThucNhanKg.toStringAsFixed(1)} kg × ${formatCurrency(r.donGiaGiaoDich)} = ${formatCurrency(r.thanhTien)} đ',
           ),
         ],
       ),

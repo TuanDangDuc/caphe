@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../data/app_scope.dart';
+import '../../../data/app_store.dart';
+import '../../../services/api/coffee_price_api.dart';
 import '../../../services/farming_cycle_and_settlement_service.dart';
 import '../../../theme/app_theme.dart';
 import '../../../utils/formatters.dart';
-import '../data/transaction_mock_repository.dart';
+import '../data/transaction_repository.dart';
 import '../models/season_settlement_snapshot.dart';
+import '../../../ui/widgets/price_board.dart';
 
-/// Quyết toán mùa vụ — gọi [FarmingCycleAndSettlementService.calculateSeasonSettlement].
+/// Quyết toán mùa vụ — gọi hàm chuẩn, lấy số từ sổ, không bắt gõ tay.
 class SeasonSettlementScreen extends StatefulWidget {
   const SeasonSettlementScreen({super.key});
 
@@ -18,76 +22,99 @@ class SeasonSettlementScreen extends StatefulWidget {
 class _SeasonSettlementScreenState extends State<SeasonSettlementScreen> {
   static const _settlement = FarmingCycleAndSettlementService();
 
-  final chiPhiController = TextEditingController();
-  final laiVayController = TextEditingController();
-  final nhanKgController = TextEditingController();
-  final doanhThuController = TextEditingController();
-  final tonKgController = TextEditingController();
-  final giaThamChieuController = TextEditingController();
+  final closingCostController = TextEditingController();
 
   SeasonSettlementReport? _report;
+  double _refPrice = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await _loadReferencePrice();
+      if (mounted) _run();
+    });
+  }
 
   @override
   void dispose() {
-    chiPhiController.dispose();
-    laiVayController.dispose();
-    nhanKgController.dispose();
-    doanhThuController.dispose();
-    tonKgController.dispose();
-    giaThamChieuController.dispose();
+    closingCostController.dispose();
     super.dispose();
   }
 
-  void _fillFromLedger() {
-    nhanKgController.text =
-        transactionRepo.totalGreenBeanKgSold().toStringAsFixed(0);
-    doanhThuController.text =
-        transactionRepo.totalRealizedRevenue().toStringAsFixed(0);
-    _recalculate();
+  Future<void> _loadReferencePrice() async {
+    try {
+      final sources = await activeCoffeePriceApi.fetchSources();
+      final price = sources
+          .map((s) => s.mainQuote?.price ?? 0)
+          .firstWhere((p) => p > 0, orElse: () => 0);
+      if (price > 0 && mounted) setState(() => _refPrice = price);
+    } catch (_) {}
   }
 
-  double _parse(String text) =>
-      double.tryParse(text.trim().replaceAll(',', '')) ?? 0;
-
-  List<double> _parseExpenseList() {
-    final parts = chiPhiController.text.split(RegExp(r'[;,]'));
-    return parts
-        .map((p) => double.tryParse(p.trim().replaceAll(',', '')) ?? 0)
-        .where((v) => v > 0)
-        .toList();
+  _Ledger _ledger(AppStore? store) {
+    final expenses = store == null
+        ? <KhoanChi>[]
+        : store.expensesFor(store.seasonId);
+    final expenseTotal = expenses.fold(0.0, (s, e) => s + e.soTien);
+    final closing = double.tryParse(
+          closingCostController.text.trim().replaceAll(',', ''),
+        ) ??
+        0;
+    return _Ledger(
+      tenVu: store?.season.ten ?? 'Vụ hiện tại',
+      muaVuId: store?.seasonId ?? '',
+      expenseCount: expenses.length,
+      productionCost: expenseTotal,
+      closingCost: closing > 0 ? closing : 0,
+      loanInterest: transactionRepo.totalAccruedInterestOnClosures(),
+      greenKg: transactionRepo.totalGreenBeanKgSold(),
+      revenue: transactionRepo.totalRealizedRevenue(),
+      unsoldKg: transactionRepo.remainingUnsoldKg(),
+      refPrice: _refPrice,
+    );
   }
 
-  void _recalculate() {
-    final expenses = _parseExpenseList();
-    final greenKg = _parse(nhanKgController.text);
-    if (expenses.isEmpty && greenKg <= 0) {
+  void _run() {
+    AppStore? store;
+    try {
+      store = AppScope.read(context);
+    } catch (_) {}
+    final ledger = _ledger(store);
+    if (ledger.productionCost <= 0 &&
+        ledger.greenKg <= 0 &&
+        ledger.revenue <= 0) {
       setState(() => _report = null);
       return;
     }
     setState(() {
       _report = _settlement.calculateSeasonSettlement(
-        expenseAmounts: _parseExpenseList(),
-        accruedLoanInterest: _parse(laiVayController.text),
-        totalGreenBeanKg: _parse(nhanKgController.text),
-        realizedRevenue: _parse(doanhThuController.text),
-        unsoldInventoryKg: _parse(tonKgController.text),
-        localReferencePricePerKg: _parse(giaThamChieuController.text),
+        expenseAmounts: [
+          ledger.productionCost,
+          if (ledger.closingCost > 0) ledger.closingCost,
+        ],
+        accruedLoanInterest: ledger.loanInterest,
+        totalGreenBeanKg: ledger.greenKg,
+        realizedRevenue: ledger.revenue,
+        unsoldInventoryKg: ledger.unsoldKg,
+        localReferencePricePerKg: ledger.refPrice,
       );
     });
   }
 
-  void _save() {
+  Future<void> _save(_Ledger ledger) async {
     final report = _report;
     if (report == null) return;
-    transactionRepo.saveSeasonSettlement(
+    await transactionRepo.saveSeasonSettlement(
       SeasonSettlementSnapshot(
         id: transactionRepo.generateId('qt'),
-        muaVuId: 'mv-001',
-        tenVu: 'Vụ 2025–2026',
+        muaVuId: ledger.muaVuId,
+        tenVu: ledger.tenVu,
         calculatedAt: DateTime.now(),
         report: report,
       ),
     );
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Đã lưu bảng quyết toán vụ.')),
     );
@@ -96,81 +123,51 @@ class _SeasonSettlementScreenState extends State<SeasonSettlementScreen> {
 
   @override
   Widget build(BuildContext context) {
+    AppStore? store;
+    try {
+      store = AppScope.of(context);
+    } catch (_) {}
+    final ledger = _ledger(store);
     final saved = transactionRepo.getLatestSeasonSettlement();
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
       children: [
-        const Text(
-          'Tổng hợp chi phí, doanh thu đã chốt và tồn còn để tính lời/lỗ cả vụ.',
-          style: TextStyle(fontSize: 11, color: muted, height: 1.45),
+        Text(
+          'Hàm chuẩn lấy chi phí vườn, phiếu cân, phiếu chốt và giá tham khảo. '
+          'Chỉ nhập thêm chi phí tất toán nếu vụ đã kết thúc.',
+          style: const TextStyle(fontSize: 11, color: muted, height: 1.45),
         ),
         const SizedBox(height: 12),
-        OutlinedButton.icon(
-          onPressed: _fillFromLedger,
-          icon: const Icon(Icons.sync_rounded, size: 18),
-          label: const Text('Lấy số từ phiếu cân & chốt giá'),
-          style: OutlinedButton.styleFrom(
-            foregroundColor: clayDeep,
-            side: const BorderSide(color: hairline),
+        PriceBoard(
+          title: 'Giá tham khảo',
+          showOpenAll: true,
+          onPickPrice: (price) {
+            setState(() => _refPrice = price);
+            _run();
+          },
+        ),
+        const SizedBox(height: 12),
+        _sourceCard(ledger),
+        const SizedBox(height: 12),
+        _field(
+          'Chi phí quyết toán cuối vụ (đ) — không bắt buộc',
+          closingCostController,
+          hint: 'Vd: phí vận chuyển tất toán',
+          onChanged: (_) => _run(),
+        ),
+        const SizedBox(height: 12),
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            onPressed: _run,
+            icon: const Icon(Icons.calculate_outlined, size: 18),
+            label: const Text('Tính quyết toán'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: clayDeep,
+              side: const BorderSide(color: hairline),
+            ),
           ),
-        ),
-        const SizedBox(height: 14),
-        _field(
-          'Tổng chi phí sản xuất (đ; cách nhau dấu phẩy)',
-          chiPhiController,
-          hint: 'Vd: 20000000, 15000000',
-          onChanged: (_) => _recalculate(),
-        ),
-        const SizedBox(height: 10),
-        _field(
-          'Lãi vay tích lũy (đ)',
-          laiVayController,
-          hint: 'Vd: 1000000',
-          onChanged: (_) => _recalculate(),
-        ),
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            Expanded(
-              child: _field(
-                'Nhân bán (kg)',
-                nhanKgController,
-                hint: 'Vd: 3920',
-                onChanged: (_) => _recalculate(),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _field(
-                'Doanh thu đã thực hiện (đ)',
-                doanhThuController,
-                hint: 'Vd: 71210000',
-                onChanged: (_) => _recalculate(),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            Expanded(
-              child: _field(
-                'Tồn chưa bán (kg)',
-                tonKgController,
-                hint: 'Vd: 200',
-                onChanged: (_) => _recalculate(),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _field(
-                'Giá tham chiếu vùng (đ/kg)',
-                giaThamChieuController,
-                hint: 'Vd: 115000',
-                onChanged: (_) => _recalculate(),
-              ),
-            ),
-          ],
         ),
         if (_report != null) ...[
           const SizedBox(height: 16),
@@ -179,7 +176,7 @@ class _SeasonSettlementScreenState extends State<SeasonSettlementScreen> {
           SizedBox(
             width: double.infinity,
             child: FilledButton(
-              onPressed: _save,
+              onPressed: () => _save(ledger),
               style: FilledButton.styleFrom(
                 backgroundColor: clayDeep,
                 foregroundColor: surfaceLift,
@@ -188,12 +185,23 @@ class _SeasonSettlementScreenState extends State<SeasonSettlementScreen> {
               child: const Text('Lưu quyết toán vụ'),
             ),
           ),
-        ],
+        ] else
+          const Padding(
+            padding: EdgeInsets.only(top: 16),
+            child: Text(
+              'Chưa có chi phí, phiếu cân hoặc chốt giá để chạy hàm quyết toán.',
+              style: TextStyle(fontSize: 11, color: muted),
+            ),
+          ),
         if (saved != null) ...[
           const SizedBox(height: 20),
           const Text(
             'Bản đã lưu gần nhất',
-            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: ink),
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: ink,
+            ),
           ),
           const SizedBox(height: 6),
           Text(
@@ -204,6 +212,53 @@ class _SeasonSettlementScreenState extends State<SeasonSettlementScreen> {
           _reportCard(saved.report, compact: true),
         ],
       ],
+    );
+  }
+
+  Widget _sourceCard(_Ledger ledger) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: surfaceLift,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: hairline),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'SỐ LẤY TỪ SỔ · ${ledger.tenVu}',
+            style: const TextStyle(
+              fontSize: 9,
+              fontWeight: FontWeight.w700,
+              color: muted,
+              letterSpacing: 0.4,
+            ),
+          ),
+          const SizedBox(height: 8),
+          _row(
+            'Chi phí vườn (${ledger.expenseCount} khoản)',
+            '${formatCurrency(ledger.productionCost)} đ',
+          ),
+          _row(
+            'Lãi đã ghi trên phiếu chốt',
+            '${formatCurrency(ledger.loanInterest)} đ',
+          ),
+          _row('Nhân từ phiếu cân', '${ledger.greenKg.toStringAsFixed(1)} kg'),
+          _row(
+            'Doanh thu đã chốt',
+            '${formatCurrency(ledger.revenue)} đ',
+          ),
+          _row('Tồn chưa bán', '${ledger.unsoldKg.toStringAsFixed(1)} kg'),
+          _row(
+            'Giá tham chiếu',
+            ledger.refPrice <= 0
+                ? 'Chưa có — bấm một nguồn giá ở trên'
+                : '${formatCurrency(ledger.refPrice)} đ/kg',
+          ),
+        ],
+      ),
     );
   }
 
@@ -226,9 +281,7 @@ class _SeasonSettlementScreenState extends State<SeasonSettlementScreen> {
         TextField(
           controller: c,
           keyboardType: TextInputType.number,
-          inputFormatters: [
-            FilteringTextInputFormatter.allow(RegExp(r'[\d,;]+')),
-          ],
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
           onChanged: onChanged,
           decoration: InputDecoration(
             hintText: hint,
@@ -255,7 +308,10 @@ class _SeasonSettlementScreenState extends State<SeasonSettlementScreen> {
     );
   }
 
-  Widget _reportCard(SeasonSettlementReport r, {bool compact = false}) {
+  Widget _reportCard(
+    SeasonSettlementReport r, {
+    bool compact = false,
+  }) {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -264,18 +320,53 @@ class _SeasonSettlementScreenState extends State<SeasonSettlementScreen> {
         border: Border.all(color: hairline),
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _row('Tổng chi phí + lãi', '${formatCurrency(r.totalAllInCost)} đ'),
+          Text(
+            compact ? 'KẾT QUẢ ĐÃ LƯU' : 'CHI TIẾT HÀM QUYẾT TOÁN',
+            style: const TextStyle(
+              fontSize: 9,
+              fontWeight: FontWeight.w700,
+              color: muted,
+              letterSpacing: 0.4,
+            ),
+          ),
+          if (!compact) ...[
+            const SizedBox(height: 6),
+            const Text(
+              'All-in = chi phí vườn + chi phí tất toán + lãi chốt. '
+              'Hòa vốn = all-in ÷ kg nhân. '
+              'Giá trị vụ = doanh thu chốt + tồn × giá tham chiếu. '
+              'Lời ước tính = giá trị vụ − all-in. '
+              'ROI = lời ước tính ÷ all-in.',
+              style: TextStyle(fontSize: 10, color: muted, height: 1.4),
+            ),
+          ],
+          const SizedBox(height: 10),
+          _row('Chi phí sản xuất', '${formatCurrency(r.totalProductionCost)} đ'),
+          _row('Lãi vay / lãi chốt',
+              '${formatCurrency(r.totalAccruedLoanInterest)} đ'),
+          _row('Tổng all-in', '${formatCurrency(r.totalAllInCost)} đ'),
+          _row('Kg nhân', '${r.totalGreenBeanKg.toStringAsFixed(1)} kg'),
           _row('Giá hòa vốn', '${formatCurrency(r.breakEvenPricePerKg)} đ/kg'),
           _row('Doanh thu đã bán', '${formatCurrency(r.realizedRevenue)} đ'),
-          _row('Định giá tồn', '${formatCurrency(r.unsoldInventoryValuation)} đ'),
-          const Divider(height: 16),
-          _row('Giá trị cả vụ', '${formatCurrency(r.totalSeasonValue)} đ', bold: true),
           _row(
-            'Lời ròng (ước tính)',
+            'Định giá tồn (${r.unsoldInventoryKg.toStringAsFixed(1)} kg × ${formatCurrency(r.localReferencePricePerKg)})',
+            '${formatCurrency(r.unsoldInventoryValuation)} đ',
+          ),
+          const Divider(height: 16),
+          _row('Giá trị cả vụ', '${formatCurrency(r.totalSeasonValue)} đ',
+              bold: true),
+          _row(
+            'Lời đã thực hiện (doanh thu − all-in)',
+            '${formatCurrency(r.realizedNetProfit)} đ',
+          ),
+          _row(
+            'Lời ròng ước tính',
             '${formatCurrency(r.estimatedTotalNetProfit)} đ',
             bold: true,
-            valueColor: r.estimatedTotalNetProfit >= 0 ? olive : statusRed,
+            valueColor:
+                r.estimatedTotalNetProfit >= 0 ? olive : statusRed,
           ),
           _row('ROI', '${r.roiPercent.toStringAsFixed(1)} %'),
         ],
@@ -283,14 +374,15 @@ class _SeasonSettlementScreenState extends State<SeasonSettlementScreen> {
     );
   }
 
-  Widget _row(String l, String v,
-      {bool bold = false, Color? valueColor}) {
+  Widget _row(String l, String v, {bool bold = false, Color? valueColor}) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 3),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Flexible(child: Text(l, style: const TextStyle(fontSize: 11, color: muted))),
+          Flexible(
+            child: Text(l, style: const TextStyle(fontSize: 11, color: muted)),
+          ),
           Text(
             v,
             style: TextStyle(
@@ -303,6 +395,32 @@ class _SeasonSettlementScreenState extends State<SeasonSettlementScreen> {
       ),
     );
   }
+}
+
+class _Ledger {
+  const _Ledger({
+    required this.tenVu,
+    required this.muaVuId,
+    required this.expenseCount,
+    required this.productionCost,
+    required this.closingCost,
+    required this.loanInterest,
+    required this.greenKg,
+    required this.revenue,
+    required this.unsoldKg,
+    required this.refPrice,
+  });
+
+  final String tenVu;
+  final String muaVuId;
+  final int expenseCount;
+  final double productionCost;
+  final double closingCost;
+  final double loanInterest;
+  final double greenKg;
+  final double revenue;
+  final double unsoldKg;
+  final double refPrice;
 }
 
 String formatDateTime(DateTime d) =>

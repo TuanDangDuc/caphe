@@ -9,6 +9,7 @@ import 'harvest_form_screen.dart';
 import 'harvest_hub_screen.dart';
 import 'home_screen.dart';
 import '../../features/partner/partner.dart';
+import '../../features/transaction/data/transaction_repository.dart';
 import '../../features/transaction/presentation/transaction_sale_hub_screen.dart';
 import 'settings_screen.dart';
 import 'yield_screen.dart';
@@ -25,6 +26,17 @@ class _AppShellState extends State<AppShell> {
 
   /// Chỉ dựng tab khi người dùng mở lần đầu (tránh tải hết dữ liệu ngay).
   final Set<int> _visited = <int>{0};
+
+  @override
+  void initState() {
+    super.initState();
+    _pullServerTickets();
+  }
+
+  Future<void> _pullServerTickets() async {
+    await transactionRepo.syncNow();
+    if (mounted) setState(() {});
+  }
 
   static const _destinations = <_Destination>[
     _Destination('Trang chủ', Icons.home_outlined, Icons.home_rounded),
@@ -107,13 +119,15 @@ class _AppShellState extends State<AppShell> {
         }
 return Scaffold(
           body: SafeArea(bottom: false, child: content),
-          floatingActionButton: FloatingActionButton.small(
-            onPressed: _openQuickAdd,
-            tooltip: 'Ghi nhận nhanh',
-            backgroundColor: clayDeep,
-            foregroundColor: surfaceLift,
-            child: const Icon(Icons.add_rounded, size: 20),
-          ),
+          floatingActionButton: index == 3
+              ? null
+              : FloatingActionButton.small(
+                  onPressed: _openQuickAdd,
+                  tooltip: 'Ghi nhận nhanh',
+                  backgroundColor: clayDeep,
+                  foregroundColor: surfaceLift,
+                  child: const Icon(Icons.add_rounded, size: 20),
+                ),
           bottomNavigationBar: _BottomBar(
             destinations: _destinations,
             selected: index,
