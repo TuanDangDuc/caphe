@@ -70,6 +70,7 @@ public class TransactionDataSeeder implements CommandLineRunner {
                     .donGiaGiaoDich(BigDecimal.valueOf(38000))
                     .thanhTien(BigDecimal.valueOf(47120000))
                     .loaiXuLy("Cà nhân")
+                    .ngayCan(LocalDate.of(2025, 10, 20))
                     .build());
 
             chotGiaRepository.save(PhieuChotGia.builder()

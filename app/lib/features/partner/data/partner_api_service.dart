@@ -3,22 +3,23 @@
 import 'package:http/http.dart' as http;
 
 import '../../auth/auth_service.dart';
+import '../../../services/api/api_config.dart';
 import '../models/dealer.dart';
 import '../models/advance_loan.dart';
 
 class PartnerApiService {
-  static const String baseUrl = 'http://localhost:8080';
+  static String get baseUrl => ApiConfig.baseUrl;
 
-  static const String _dealerEndpoint =
+  static String get _dealerEndpoint =>
       '$baseUrl/api/dai-ly-ky-gui';
 
-  static const String _advanceEndpoint =
+  static String get _advanceEndpoint =>
       '$baseUrl/api/khoan-ung-truoc';
 
-  static const String _seasonEndpoint =
+  static String get _seasonEndpoint =>
       '$baseUrl/api/mua-vu';
 
-  static const String _consignmentEndpoint =
+  static String get _consignmentEndpoint =>
       '$baseUrl/api/phieu-can-tru-dotap';
 
   Future<Map<String, String>> _headers() async {

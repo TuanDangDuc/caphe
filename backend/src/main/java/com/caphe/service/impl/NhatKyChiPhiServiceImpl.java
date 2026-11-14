@@ -1,13 +1,16 @@
 package com.caphe.service.impl;
-import java.util.UUID;
+
 import com.caphe.dto.NhatKyChiPhiRequest;
 import com.caphe.dto.NhatKyChiPhiResponse;
+import com.caphe.entity.MuaVu;
 import com.caphe.entity.NhatKyChiPhi;
 import com.caphe.exception.ResourceNotFoundException;
 import com.caphe.repository.MuaVuRepository;
 import com.caphe.repository.NhatKyChiPhiRepository;
 import com.caphe.service.NhatKyChiPhiService;
+import com.caphe.util.SecurityUtils;
 import java.util.List;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -18,6 +21,11 @@ public class NhatKyChiPhiServiceImpl implements NhatKyChiPhiService {
   private final MuaVuRepository muaVuRepository;
 
   public NhatKyChiPhiResponse create(NhatKyChiPhiRequest request) {
+    UUID currentNongHoId = SecurityUtils.getCurrentNongHoId();
+    MuaVu muaVu =
+        muaVuRepository
+            .findByIdAndNongHoId(request.muaVuId(), currentNongHoId)
+            .orElseThrow(() -> new ResourceNotFoundException("MuaVu", request.muaVuId()));
     NhatKyChiPhi entity =
         NhatKyChiPhi.builder()
             .giaiDoanSinhTruong(request.giaiDoanSinhTruong())
@@ -25,11 +33,7 @@ public class NhatKyChiPhiServiceImpl implements NhatKyChiPhiService {
             .soTien(request.soTien())
             .ngayGhiNhan(request.ngayGhiNhan())
             .ghiChu(request.ghiChu())
-            .muaVu(
-                muaVuRepository
-                    .findById(request.muaVuId())
-                    .orElseThrow(
-                        () -> new ResourceNotFoundException("MuaVu", request.muaVuId())))
+            .muaVu(muaVu)
             .build();
     return toResponse(repository.save(entity));
   }
@@ -49,25 +53,29 @@ public class NhatKyChiPhiServiceImpl implements NhatKyChiPhiService {
   }
 
   public List<NhatKyChiPhiResponse> getAll() {
-    return repository.findAll().stream().map(this::toResponse).toList();
+    UUID nongHoId = SecurityUtils.getCurrentNongHoId();
+    return repository.findByMuaVuNongHoId(nongHoId).stream().map(this::toResponse).toList();
   }
 
   private NhatKyChiPhi findEntity(UUID id) {
+    UUID nongHoId = SecurityUtils.getCurrentNongHoId();
     return repository
-        .findById(id)
+        .findByIdAndMuaVuNongHoId(id, nongHoId)
         .orElseThrow(() -> new ResourceNotFoundException("NhatKyChiPhi", id));
   }
 
   private void apply(NhatKyChiPhi entity, NhatKyChiPhiRequest request) {
+    UUID currentNongHoId = SecurityUtils.getCurrentNongHoId();
+    MuaVu muaVu =
+        muaVuRepository
+            .findByIdAndNongHoId(request.muaVuId(), currentNongHoId)
+            .orElseThrow(() -> new ResourceNotFoundException("MuaVu", request.muaVuId()));
     entity.setGiaiDoanSinhTruong(request.giaiDoanSinhTruong());
     entity.setHangMucChiPhi(request.hangMucChiPhi());
     entity.setSoTien(request.soTien());
     entity.setNgayGhiNhan(request.ngayGhiNhan());
     entity.setGhiChu(request.ghiChu());
-    entity.setMuaVu(
-        muaVuRepository
-            .findById(request.muaVuId())
-            .orElseThrow(() -> new ResourceNotFoundException("MuaVu", request.muaVuId())));
+    entity.setMuaVu(muaVu);
   }
 
   private NhatKyChiPhiResponse toResponse(NhatKyChiPhi entity) {

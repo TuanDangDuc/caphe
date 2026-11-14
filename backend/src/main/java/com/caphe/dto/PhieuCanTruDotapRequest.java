@@ -2,6 +2,7 @@ package com.caphe.dto;
 import java.util.UUID;
 import java.lang.String;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import jakarta.validation.constraints.NotNull;
 
 public record PhieuCanTruDotapRequest(
@@ -19,6 +20,7 @@ public record PhieuCanTruDotapRequest(
     BigDecimal donGiaGiaoDich,
     BigDecimal thanhTien,
     String loaiXuLy,
+    LocalDate ngayCan,
     @NotNull
     UUID muaVuId,
     @NotNull

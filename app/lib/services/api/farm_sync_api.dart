@@ -81,13 +81,9 @@ class SpringFarmSnapshotApi implements FarmSnapshotApi {
   }
 }
 
-/// Chọn backend đồng bộ: dùng Spring Boot khi có API_BASE_URL,
-/// ngược lại dùng mock để app vẫn chạy độc lập.
+/// Dùng backend Spring Boot làm API đồng bộ mặc định.
 FarmSnapshotApi defaultFarmSnapshotApi() {
-  if (ApiConfig.hasOverride) {
-    return SpringFarmSnapshotApi(baseUrl: ApiConfig.baseUrl);
-  }
-  return MockFarmSnapshotApi();
+  return SpringFarmSnapshotApi(baseUrl: ApiConfig.baseUrl);
 }
 
 /// Không dùng trực tiếp, chỉ để tránh cảnh báo biến không dùng khi build web.

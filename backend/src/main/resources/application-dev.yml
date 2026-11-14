@@ -1,8 +1,8 @@
 spring:
   datasource:
-    url: jdbc:postgresql://103.47.225.125:9093/cf_db?options=-c%20TimeZone=UTC
-    username: postgres
-    password: 1234
+    url: ${DB_URL:jdbc:postgresql://103.47.225.125:9093/cf_db?options=-c%20TimeZone=UTC}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:1234}
     driver-class-name: org.postgresql.Driver
   jpa:
     hibernate:
@@ -17,13 +17,14 @@ spring:
     database-platform: org.hibernate.dialect.PostgreSQLDialect
   data:
     redis:
-      host: 103.47.225.125
-      port: 3366
+      host: ${REDIS_HOST:103.47.225.125}
+      port: ${REDIS_PORT:3366}
+      password: ${REDIS_PASSWORD:}
   mail:
-    host: mail.newbiemt.id.vn
-    port: 587
-    username: socaphe.noreply@newbiemt.id.vn
-    password: 123456Aa
+    host: ${MAIL_HOST:mail.newbiemt.id.vn}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:socaphe.noreply@newbiemt.id.vn}
+    password: ${MAIL_PASSWORD:123456Aa}
     protocol: smtp
     properties:
       mail:
@@ -38,20 +39,20 @@ spring:
 
   servlet:
     multipart:
-      max-file-size: 10000000MB
-      max-request-size: 10000000MB
+      max-file-size: 10MB
+      max-request-size: 10MB
 
 jwt:
-  secret: QSQY6PK8ezwiwyFMt2bSXJYqCQoR1IDykRmYeWXgFPc=
-  expiration-ms: 3600000
+  secret: ${JWT_SECRET:QSQY6PK8ezwiwyFMt2bSXJYqCQoR1IDykRmYeWXgFPc=}
+  expiration-ms: ${JWT_EXPIRATION_MS:3600000}
 
 auth:
   sms:
-    provider-url: http://rest.esms.vn/MainService.svc/json/SendMultipleMessage_V4_post_json/
-    api-key: 044C647C5502C55FF247560570E720
-    secret-key: 73D0E8B5A0F0B79AB38326BD0B86B9
+    provider-url: ${SMS_PROVIDER_URL:http://rest.esms.vn/MainService.svc/json/SendMultipleMessage_V4_post_json/}
+    api-key: ${SMS_PROVIDER_API_KEY:044C647C5502C55FF247560570E720}
+    secret-key: ${SMS_PROVIDER_SECRET_KEY:73D0E8B5A0F0B79AB38326BD0B86B9}
     template: "${SMS_PROVIDER_TEMPLATE:%s la ma xac minh dang ky cua ban}"
-    sms-type: 2
-    brandname: Baotrixemay
-    is-unicode: 0
-    sandbox: 0
+    sms-type: ${SMS_TYPE:2}
+    brandname: ${SMS_BRANDNAME:Baotrixemay}
+    is-unicode: ${SMS_IS_UNICODE:0}
+    sandbox: ${SMS_SANDBOX:0}

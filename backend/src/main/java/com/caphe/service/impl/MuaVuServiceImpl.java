@@ -1,13 +1,16 @@
 package com.caphe.service.impl;
-import java.util.UUID;
+
 import com.caphe.dto.MuaVuRequest;
 import com.caphe.dto.MuaVuResponse;
 import com.caphe.entity.MuaVu;
+import com.caphe.entity.NongHo;
 import com.caphe.exception.ResourceNotFoundException;
 import com.caphe.repository.MuaVuRepository;
 import com.caphe.repository.NongHoRepository;
 import com.caphe.service.MuaVuService;
+import com.caphe.util.SecurityUtils;
 import java.util.List;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -18,6 +21,14 @@ public class MuaVuServiceImpl implements MuaVuService {
   private final NongHoRepository nongHoRepository;
 
   public MuaVuResponse create(MuaVuRequest request) {
+    UUID currentNongHoId = SecurityUtils.getCurrentNongHoId();
+    if (request.nongHoId() != null && !request.nongHoId().equals(currentNongHoId)) {
+      throw new ResourceNotFoundException("NongHo", request.nongHoId());
+    }
+    NongHo nongHo =
+        nongHoRepository
+            .findById(currentNongHoId)
+            .orElseThrow(() -> new ResourceNotFoundException("NongHo", currentNongHoId));
     MuaVu entity =
         MuaVu.builder()
             .tenMuaVu(request.tenMuaVu())
@@ -28,11 +39,7 @@ public class MuaVuServiceImpl implements MuaVuService {
             .giaVonHoaVon(request.giaVonHoaVon())
             .loiNhuanRong(request.loiNhuanRong())
             .trangThai(request.trangThai())
-            .nongHo(
-                nongHoRepository
-                    .findById(request.nongHoId())
-                    .orElseThrow(
-                        () -> new ResourceNotFoundException("NongHo", request.nongHoId())))
+            .nongHo(nongHo)
             .build();
     return toResponse(repository.save(entity));
   }
@@ -52,14 +59,26 @@ public class MuaVuServiceImpl implements MuaVuService {
   }
 
   public List<MuaVuResponse> getAll() {
-    return repository.findAll().stream().map(this::toResponse).toList();
+    UUID nongHoId = SecurityUtils.getCurrentNongHoId();
+    return repository.findByNongHoId(nongHoId).stream().map(this::toResponse).toList();
   }
 
   private MuaVu findEntity(UUID id) {
-    return repository.findById(id).orElseThrow(() -> new ResourceNotFoundException("MuaVu", id));
+    UUID nongHoId = SecurityUtils.getCurrentNongHoId();
+    return repository
+        .findByIdAndNongHoId(id, nongHoId)
+        .orElseThrow(() -> new ResourceNotFoundException("MuaVu", id));
   }
 
   private void apply(MuaVu entity, MuaVuRequest request) {
+    UUID currentNongHoId = SecurityUtils.getCurrentNongHoId();
+    if (request.nongHoId() != null && !request.nongHoId().equals(currentNongHoId)) {
+      throw new ResourceNotFoundException("NongHo", request.nongHoId());
+    }
+    NongHo nongHo =
+        nongHoRepository
+            .findById(currentNongHoId)
+            .orElseThrow(() -> new ResourceNotFoundException("NongHo", currentNongHoId));
     entity.setTenMuaVu(request.tenMuaVu());
     entity.setNamCanhTac(request.namCanhTac());
     entity.setTongCaTuoiKg(request.tongCaTuoiKg());
@@ -68,10 +87,7 @@ public class MuaVuServiceImpl implements MuaVuService {
     entity.setGiaVonHoaVon(request.giaVonHoaVon());
     entity.setLoiNhuanRong(request.loiNhuanRong());
     entity.setTrangThai(request.trangThai());
-    entity.setNongHo(
-        nongHoRepository
-            .findById(request.nongHoId())
-            .orElseThrow(() -> new ResourceNotFoundException("NongHo", request.nongHoId())));
+    entity.setNongHo(nongHo);
   }
 
   private MuaVuResponse toResponse(MuaVu entity) {

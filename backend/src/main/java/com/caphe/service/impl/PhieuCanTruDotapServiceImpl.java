@@ -1,14 +1,20 @@
 package com.caphe.service.impl;
-import java.util.UUID;
+
 import com.caphe.dto.PhieuCanTruDotapRequest;
 import com.caphe.dto.PhieuCanTruDotapResponse;
+import com.caphe.entity.MuaVu;
 import com.caphe.entity.PhieuCanTruDotap;
+import com.caphe.entity.SoDaiLyKyGui;
+import com.caphe.exception.AuthException;
 import com.caphe.exception.ResourceNotFoundException;
 import com.caphe.repository.DaiLyKyGuiRepository;
 import com.caphe.repository.MuaVuRepository;
 import com.caphe.repository.PhieuCanTruDotapRepository;
 import com.caphe.service.PhieuCanTruDotapService;
+import com.caphe.util.SecurityUtils;
+import java.time.LocalDate;
 import java.util.List;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -20,6 +26,25 @@ public class PhieuCanTruDotapServiceImpl implements PhieuCanTruDotapService {
   private final DaiLyKyGuiRepository daiLyRepository;
 
   public PhieuCanTruDotapResponse create(PhieuCanTruDotapRequest request) {
+    UUID currentNongHoId = getCurrentNongHoIdOrNull();
+    MuaVu muaVu =
+        currentNongHoId != null
+            ? muaVuRepository
+                .findByIdAndNongHoId(request.muaVuId(), currentNongHoId)
+                .orElseThrow(() -> new ResourceNotFoundException("MuaVu", request.muaVuId()))
+            : muaVuRepository
+                .findById(request.muaVuId())
+                .orElseThrow(() -> new ResourceNotFoundException("MuaVu", request.muaVuId()));
+
+    SoDaiLyKyGui daiLy =
+        currentNongHoId != null
+            ? daiLyRepository
+                .findByIdAndNongHoId(request.daiLyId(), currentNongHoId)
+                .orElseThrow(() -> new ResourceNotFoundException("SoDaiLyKyGui", request.daiLyId()))
+            : daiLyRepository
+                .findById(request.daiLyId())
+                .orElseThrow(() -> new ResourceNotFoundException("SoDaiLyKyGui", request.daiLyId()));
+
     PhieuCanTruDotap entity =
         PhieuCanTruDotap.builder()
             .tongSoCanKg(request.tongSoCanKg())
@@ -36,18 +61,9 @@ public class PhieuCanTruDotapServiceImpl implements PhieuCanTruDotapService {
             .donGiaGiaoDich(request.donGiaGiaoDich())
             .thanhTien(request.thanhTien())
             .loaiXuLy(request.loaiXuLy())
-            .muaVu(
-                muaVuRepository
-                    .findById(request.muaVuId())
-                    .orElseThrow(
-                        () -> new ResourceNotFoundException("MuaVu", request.muaVuId())))
-            .daiLy(
-                daiLyRepository
-                    .findById(request.daiLyId())
-                    .orElseThrow(
-                        () ->
-                            new ResourceNotFoundException(
-                                "SoDaiLyKyGui", request.daiLyId())))
+            .ngayCan(request.ngayCan() != null ? request.ngayCan() : LocalDate.now())
+            .muaVu(muaVu)
+            .daiLy(daiLy)
             .build();
     return toResponse(repository.save(entity));
   }
@@ -67,16 +83,43 @@ public class PhieuCanTruDotapServiceImpl implements PhieuCanTruDotapService {
   }
 
   public List<PhieuCanTruDotapResponse> getAll() {
-    return repository.findAll().stream().map(this::toResponse).toList();
+    UUID nongHoId = getCurrentNongHoIdOrNull();
+    return nongHoId != null
+        ? repository.findByMuaVuNongHoId(nongHoId).stream().map(this::toResponse).toList()
+        : repository.findAll().stream().map(this::toResponse).toList();
   }
 
   private PhieuCanTruDotap findEntity(UUID id) {
-    return repository
-        .findById(id)
-        .orElseThrow(() -> new ResourceNotFoundException("PhieuCanTruDotap", id));
+    UUID nongHoId = getCurrentNongHoIdOrNull();
+    return nongHoId != null
+        ? repository
+            .findByIdAndMuaVuNongHoId(id, nongHoId)
+            .orElseThrow(() -> new ResourceNotFoundException("PhieuCanTruDotap", id))
+        : repository
+            .findById(id)
+            .orElseThrow(() -> new ResourceNotFoundException("PhieuCanTruDotap", id));
   }
 
   private void apply(PhieuCanTruDotap entity, PhieuCanTruDotapRequest request) {
+    UUID currentNongHoId = getCurrentNongHoIdOrNull();
+    MuaVu muaVu =
+        currentNongHoId != null
+            ? muaVuRepository
+                .findByIdAndNongHoId(request.muaVuId(), currentNongHoId)
+                .orElseThrow(() -> new ResourceNotFoundException("MuaVu", request.muaVuId()))
+            : muaVuRepository
+                .findById(request.muaVuId())
+                .orElseThrow(() -> new ResourceNotFoundException("MuaVu", request.muaVuId()));
+
+    SoDaiLyKyGui daiLy =
+        currentNongHoId != null
+            ? daiLyRepository
+                .findByIdAndNongHoId(request.daiLyId(), currentNongHoId)
+                .orElseThrow(() -> new ResourceNotFoundException("SoDaiLyKyGui", request.daiLyId()))
+            : daiLyRepository
+                .findById(request.daiLyId())
+                .orElseThrow(() -> new ResourceNotFoundException("SoDaiLyKyGui", request.daiLyId()));
+
     entity.setTongSoCanKg(request.tongSoCanKg());
     entity.setCoTruBi(request.coTruBi());
     entity.setSoLuongBao(request.soLuongBao());
@@ -91,14 +134,19 @@ public class PhieuCanTruDotapServiceImpl implements PhieuCanTruDotapService {
     entity.setDonGiaGiaoDich(request.donGiaGiaoDich());
     entity.setThanhTien(request.thanhTien());
     entity.setLoaiXuLy(request.loaiXuLy());
-    entity.setMuaVu(
-        muaVuRepository
-            .findById(request.muaVuId())
-            .orElseThrow(() -> new ResourceNotFoundException("MuaVu", request.muaVuId())));
-    entity.setDaiLy(
-        daiLyRepository
-            .findById(request.daiLyId())
-            .orElseThrow(() -> new ResourceNotFoundException("SoDaiLyKyGui", request.daiLyId())));
+    if (request.ngayCan() != null) {
+      entity.setNgayCan(request.ngayCan());
+    }
+    entity.setMuaVu(muaVu);
+    entity.setDaiLy(daiLy);
+  }
+
+  private UUID getCurrentNongHoIdOrNull() {
+    try {
+      return SecurityUtils.getCurrentNongHoId();
+    } catch (AuthException e) {
+      return null;
+    }
   }
 
   private PhieuCanTruDotapResponse toResponse(PhieuCanTruDotap entity) {
@@ -118,6 +166,7 @@ public class PhieuCanTruDotapServiceImpl implements PhieuCanTruDotapService {
         entity.getDonGiaGiaoDich(),
         entity.getThanhTien(),
         entity.getLoaiXuLy(),
+        entity.getNgayCan(),
         entity.getMuaVu() == null ? null : entity.getMuaVu().getId(),
         entity.getDaiLy() == null ? null : entity.getDaiLy().getId());
   }

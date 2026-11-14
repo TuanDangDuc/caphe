@@ -44,8 +44,8 @@ spring:
             check-server-identity: true
   servlet:
     multipart:
-      max-file-size: 10000000MB
-      max-request-size: 10000000MB
+      max-file-size: 10MB
+      max-request-size: 10MB
 
 server:
   servlet:
@@ -53,3 +53,18 @@ server:
       charset: UTF-8
       enabled: true
       force: true
+
+jwt:
+  secret: ${JWT_SECRET}
+  expiration-ms: ${JWT_EXPIRATION_MS:3600000}
+
+auth:
+  sms:
+    provider-url: ${SMS_PROVIDER_URL:http://rest.esms.vn/MainService.svc/json/SendMultipleMessage_V4_post_json/}
+    api-key: ${SMS_PROVIDER_API_KEY}
+    secret-key: ${SMS_PROVIDER_SECRET_KEY}
+    template: "${SMS_PROVIDER_TEMPLATE:%s la ma xac minh dang ky cua ban}"
+    sms-type: ${SMS_TYPE:2}
+    brandname: ${SMS_BRANDNAME}
+    is-unicode: ${SMS_IS_UNICODE:0}
+    sandbox: ${SMS_SANDBOX:0}

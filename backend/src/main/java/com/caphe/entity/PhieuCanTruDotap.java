@@ -10,6 +10,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 
 @Entity
 @Table(name = "PHIEUCANTRUDOTAP")
@@ -46,4 +47,5 @@ public class PhieuCanTruDotap {
     private BigDecimal donGiaGiaoDich;
     private BigDecimal thanhTien;
     private String loaiXuLy;
+    private LocalDate ngayCan;
 }

@@ -1,14 +1,18 @@
 package com.caphe.service.impl;
-import java.util.UUID;
+
 import com.caphe.dto.PhieuChotGiaRequest;
 import com.caphe.dto.PhieuChotGiaResponse;
+import com.caphe.entity.MuaVu;
 import com.caphe.entity.PhieuChotGia;
+import com.caphe.entity.SoDaiLyKyGui;
 import com.caphe.exception.ResourceNotFoundException;
 import com.caphe.repository.DaiLyKyGuiRepository;
 import com.caphe.repository.MuaVuRepository;
 import com.caphe.repository.PhieuChotGiaRepository;
 import com.caphe.service.PhieuChotGiaService;
+import com.caphe.util.SecurityUtils;
 import java.util.List;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -20,6 +24,16 @@ public class PhieuChotGiaServiceImpl implements PhieuChotGiaService {
   private final MuaVuRepository muaVuRepository;
 
   public PhieuChotGiaResponse create(PhieuChotGiaRequest request) {
+    UUID currentNongHoId = SecurityUtils.getCurrentNongHoId();
+    SoDaiLyKyGui daiLy =
+        daiLyRepository
+            .findByIdAndNongHoId(request.daiLyId(), currentNongHoId)
+            .orElseThrow(() -> new ResourceNotFoundException("SoDaiLyKyGui", request.daiLyId()));
+    MuaVu muaVu =
+        muaVuRepository
+            .findByIdAndNongHoId(request.muaVuId(), currentNongHoId)
+            .orElseThrow(() -> new ResourceNotFoundException("MuaVu", request.muaVuId()));
+
     PhieuChotGia entity =
         PhieuChotGia.builder()
             .khoiLuongChotKg(request.khoiLuongChotKg())
@@ -29,18 +43,8 @@ public class PhieuChotGiaServiceImpl implements PhieuChotGiaService {
             .tienLaiPhatSinh(request.tienLaiPhatSinh())
             .tienThucLinh(request.tienThucLinh())
             .ngayChot(request.ngayChot())
-            .daiLy(
-                daiLyRepository
-                    .findById(request.daiLyId())
-                    .orElseThrow(
-                        () ->
-                            new ResourceNotFoundException(
-                                "SoDaiLyKyGui", request.daiLyId())))
-            .muaVu(
-                muaVuRepository
-                    .findById(request.muaVuId())
-                    .orElseThrow(
-                        () -> new ResourceNotFoundException("MuaVu", request.muaVuId())))
+            .daiLy(daiLy)
+            .muaVu(muaVu)
             .build();
     return toResponse(repository.save(entity));
   }
@@ -60,16 +64,28 @@ public class PhieuChotGiaServiceImpl implements PhieuChotGiaService {
   }
 
   public List<PhieuChotGiaResponse> getAll() {
-    return repository.findAll().stream().map(this::toResponse).toList();
+    UUID nongHoId = SecurityUtils.getCurrentNongHoId();
+    return repository.findByMuaVuNongHoId(nongHoId).stream().map(this::toResponse).toList();
   }
 
   private PhieuChotGia findEntity(UUID id) {
+    UUID nongHoId = SecurityUtils.getCurrentNongHoId();
     return repository
-        .findById(id)
+        .findByIdAndMuaVuNongHoId(id, nongHoId)
         .orElseThrow(() -> new ResourceNotFoundException("PhieuChotGia", id));
   }
 
   private void apply(PhieuChotGia entity, PhieuChotGiaRequest request) {
+    UUID currentNongHoId = SecurityUtils.getCurrentNongHoId();
+    SoDaiLyKyGui daiLy =
+        daiLyRepository
+            .findByIdAndNongHoId(request.daiLyId(), currentNongHoId)
+            .orElseThrow(() -> new ResourceNotFoundException("SoDaiLyKyGui", request.daiLyId()));
+    MuaVu muaVu =
+        muaVuRepository
+            .findByIdAndNongHoId(request.muaVuId(), currentNongHoId)
+            .orElseThrow(() -> new ResourceNotFoundException("MuaVu", request.muaVuId()));
+
     entity.setKhoiLuongChotKg(request.khoiLuongChotKg());
     entity.setDonGiaDaiLyChot(request.donGiaDaiLyChot());
     entity.setTongTienBan(request.tongTienBan());
@@ -77,14 +93,8 @@ public class PhieuChotGiaServiceImpl implements PhieuChotGiaService {
     entity.setTienLaiPhatSinh(request.tienLaiPhatSinh());
     entity.setTienThucLinh(request.tienThucLinh());
     entity.setNgayChot(request.ngayChot());
-    entity.setDaiLy(
-        daiLyRepository
-            .findById(request.daiLyId())
-            .orElseThrow(() -> new ResourceNotFoundException("SoDaiLyKyGui", request.daiLyId())));
-    entity.setMuaVu(
-        muaVuRepository
-            .findById(request.muaVuId())
-            .orElseThrow(() -> new ResourceNotFoundException("MuaVu", request.muaVuId())));
+    entity.setDaiLy(daiLy);
+    entity.setMuaVu(muaVu);
   }
 
   private PhieuChotGiaResponse toResponse(PhieuChotGia entity) {

@@ -11,7 +11,22 @@ enum LoginMethod {
 }
 
 class AuthScreen extends StatefulWidget {
-  const AuthScreen({super.key});
+  const AuthScreen({
+    super.key,
+    this.transactionRepository,
+    this.onSendPhoneOtp,
+    this.onSendEmailOtp,
+    this.onVerifyPhoneOtp,
+    this.onVerifyEmailOtp,
+  });
+
+  final TransactionRepository? transactionRepository;
+  final Future<Map<String, dynamic>> Function(String phone)? onSendPhoneOtp;
+  final Future<Map<String, dynamic>> Function(String email)? onSendEmailOtp;
+  final Future<Map<String, dynamic>> Function(String phone, String otp)?
+      onVerifyPhoneOtp;
+  final Future<Map<String, dynamic>> Function(String email, String otp)?
+      onVerifyEmailOtp;
 
   @override
   State<AuthScreen> createState() => _AuthScreenState();
@@ -55,7 +70,9 @@ class _AuthScreenState extends State<AuthScreen> {
   void _showMessage(String message, {bool isError = false}) {
     if (!mounted) return;
 
-    ScaffoldMessenger.of(context).showSnackBar(
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
       SnackBar(
         content: Text(message),
         backgroundColor: isError
@@ -93,9 +110,17 @@ Future<void> _sendOtp() async {
 
     try {
       if (_loginMethod == LoginMethod.phone) {
-        await AuthService.sendPhoneOtp(phone: _account);
+        if (widget.onSendPhoneOtp != null) {
+          await widget.onSendPhoneOtp!(_account);
+        } else {
+          await AuthService.sendPhoneOtp(phone: _account);
+        }
       } else {
-        await AuthService.sendEmailOtp(email: _account);
+        if (widget.onSendEmailOtp != null) {
+          await widget.onSendEmailOtp!(_account);
+        } else {
+          await AuthService.sendEmailOtp(email: _account);
+        }
       }
 
       if (!mounted) return;
@@ -129,23 +154,34 @@ Future<void> _sendOtp() async {
     try {
       final Map<String, dynamic> result;
       if (_loginMethod == LoginMethod.phone) {
-        result = await AuthService.verifyPhoneOtp(
-          phone: _account,
-          otp: otp,
-        );
+        result = widget.onVerifyPhoneOtp != null
+            ? await widget.onVerifyPhoneOtp!(_account, otp)
+            : await AuthService.verifyPhoneOtp(
+                phone: _account,
+                otp: otp,
+              );
       } else {
-        result = await AuthService.verifyEmailOtp(
-          email: _account,
-          otp: otp,
-        );
+        result = widget.onVerifyEmailOtp != null
+            ? await widget.onVerifyEmailOtp!(_account, otp)
+            : await AuthService.verifyEmailOtp(
+                email: _account,
+                otp: otp,
+              );
       }
 
       if (!mounted) return;
 
-      if (result['success'] == true) {
-        await transactionRepo.syncNow();
-        if (!mounted) return;
+      if (result['success'] != true) {
+        _showMessage(
+          result['message']?.toString() ?? 'Xác nhận OTP thất bại.',
+          isError: true,
+        );
+        return;
       }
+
+      final repo = widget.transactionRepository ?? transactionRepo;
+      await repo.syncNow();
+      if (!mounted) return;
 
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(

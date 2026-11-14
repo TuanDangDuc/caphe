@@ -1,8 +1,11 @@
 package com.caphe.service;
 
+import com.caphe.config.NongHoUserDetails;
+import com.caphe.entity.NongHo;
 import com.caphe.repository.NongHoRepository;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.core.userdetails.User;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -15,9 +18,9 @@ public class NongHoUserDetailsService implements UserDetailsService {
 
     @Override
     public UserDetails loadUserByUsername(String identifier) throws UsernameNotFoundException {
-        nongHoRepository.findBySoDienThoai(identifier)
+        NongHo nongHo = nongHoRepository.findBySoDienThoai(identifier)
             .or(() -> nongHoRepository.findByEmailIgnoreCase(identifier))
             .orElseThrow(() -> new UsernameNotFoundException("Không tìm thấy nông hộ"));
-        return User.withUsername(identifier).password("").authorities("ROLE_NONG_HO").build();
+        return new NongHoUserDetails(nongHo.getId(), identifier, List.of(new SimpleGrantedAuthority("ROLE_NONG_HO")));
     }
 }

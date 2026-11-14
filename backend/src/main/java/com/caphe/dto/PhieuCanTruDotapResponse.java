@@ -2,6 +2,7 @@ package com.caphe.dto;
 import java.util.UUID;
 import java.lang.String;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 
 public record PhieuCanTruDotapResponse(
     UUID id,
@@ -19,6 +20,7 @@ public record PhieuCanTruDotapResponse(
     BigDecimal donGiaGiaoDich,
     BigDecimal thanhTien,
     String loaiXuLy,
+    LocalDate ngayCan,
     UUID muaVuId,
     UUID daiLyId
 ) {}

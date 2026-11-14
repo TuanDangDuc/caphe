@@ -3,10 +3,12 @@ package com.caphe.service.impl;
 import com.caphe.dto.BangQuyetToanVuRequest;
 import com.caphe.dto.BangQuyetToanVuResponse;
 import com.caphe.entity.BangQuyetToanVu;
+import com.caphe.entity.MuaVu;
 import com.caphe.exception.ResourceNotFoundException;
 import com.caphe.repository.BangQuyetToanVuRepository;
 import com.caphe.repository.MuaVuRepository;
 import com.caphe.service.BangQuyetToanVuService;
+import com.caphe.util.SecurityUtils;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -42,12 +44,14 @@ public class BangQuyetToanVuServiceImpl implements BangQuyetToanVuService {
 
   @Override
   public List<BangQuyetToanVuResponse> getAll() {
-    return repository.findAll().stream().map(this::toResponse).toList();
+    UUID nongHoId = SecurityUtils.getCurrentNongHoId();
+    return repository.findByMuaVuNongHoId(nongHoId).stream().map(this::toResponse).toList();
   }
 
   private BangQuyetToanVu findEntity(UUID id) {
+    UUID nongHoId = SecurityUtils.getCurrentNongHoId();
     return repository
-        .findById(id)
+        .findByIdAndMuaVuNongHoId(id, nongHoId)
         .orElseThrow(() -> new ResourceNotFoundException("BangQuyetToanVu", id));
   }
 
@@ -58,10 +62,12 @@ public class BangQuyetToanVuServiceImpl implements BangQuyetToanVuService {
   }
 
   private void apply(BangQuyetToanVu entity, BangQuyetToanVuRequest request) {
-    entity.setMuaVu(
+    UUID currentNongHoId = SecurityUtils.getCurrentNongHoId();
+    MuaVu muaVu =
         muaVuRepository
-            .findById(request.muaVuId())
-            .orElseThrow(() -> new ResourceNotFoundException("MuaVu", request.muaVuId())));
+            .findByIdAndNongHoId(request.muaVuId(), currentNongHoId)
+            .orElseThrow(() -> new ResourceNotFoundException("MuaVu", request.muaVuId()));
+    entity.setMuaVu(muaVu);
     entity.setTenVu(request.tenVu());
     entity.setCalculatedAt(request.calculatedAt());
     entity.setTotalProductionCost(request.totalProductionCost());

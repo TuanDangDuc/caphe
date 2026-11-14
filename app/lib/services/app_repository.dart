@@ -21,7 +21,7 @@ class AppRepository {
     this.farmId = 'nong-ho-minh-hoa',
   })  : storage = storage ?? SecureStorageLocalStore(),
         snapshotApi = snapshotApi ?? defaultFarmSnapshotApi(),
-        priceApi = priceApi ?? const MockCoffeePriceApi();
+        priceApi = priceApi ?? const BuonMaThuotCoffeePriceApi();
 
   static const String snapshotKey = 'caphe.farm.snapshot.v1';
 

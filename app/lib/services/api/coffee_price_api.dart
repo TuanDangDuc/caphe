@@ -240,8 +240,179 @@ class SpringCoffeePriceApi implements CoffeePriceApi {
   }
 }
 
+/// Gọi API giá cà phê thực tế từ Buon Ma Thuot Coffee:
+/// `GET https://buonmathuotcoffee.com/api/v1/coffee-price`
+class BuonMaThuotCoffeePriceApi implements CoffeePriceApi {
+  const BuonMaThuotCoffeePriceApi({
+    this.endpoint = 'https://buonmathuotcoffee.com/api/v1/coffee-price',
+    this.client,
+  });
+
+  final String endpoint;
+  final http.Client? client;
+
+  @override
+  Future<List<CoffeePriceSource>> fetchSources() async {
+    final uri = Uri.parse(endpoint);
+    final response = client != null
+        ? await client!.get(uri).timeout(const Duration(seconds: 10))
+        : await http.get(uri).timeout(const Duration(seconds: 10));
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw http.ClientException('Lỗi tải giá: ${response.statusCode}');
+    }
+
+    final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+    if (decoded is! Map) return const [];
+    final data = Map<String, dynamic>.from(decoded);
+
+    final farmgate = data['vietnam_farmgate'] as Map<String, dynamic>? ?? {};
+    final ice = data['ice_robusta'] as Map<String, dynamic>? ?? {};
+    final arabica = data['ice_arabica'] as Map<String, dynamic>? ?? {};
+    final rate = _toDouble(data['usd_vnd'], 25420);
+    final updatedAt =
+        DateTime.tryParse(data['timestamp']?.toString() ?? '') ??
+            DateTime.now();
+
+    final sources = <CoffeePriceSource>[];
+
+    final farmgatePrice = _toDouble(farmgate['value']);
+    if (farmgatePrice > 0) {
+      sources.add(
+        CoffeePriceSource(
+          id: 'bmt-farmgate',
+          name: 'Cà phê Tây Nguyên (Buôn Ma Thuột)',
+          description:
+              'Giá cà phê nhân xô tại vườn Đắk Lắk (buonmathuotcoffee.com)',
+          updatedAt: updatedAt,
+          quotes: [
+            CoffeeQuote(
+              sourceId: 'bmt-farmgate',
+              source: 'buonmathuotcoffee.com',
+              region: farmgate['region']?.toString() ?? 'Đắk Lắk',
+              price: farmgatePrice,
+              changePercent: _toDouble(farmgate['change_pct']),
+              updatedAt: updatedAt,
+              buyPrice: farmgatePrice,
+              sellPrice: farmgatePrice,
+              note:
+                  'Giá thu mua nhân xô. Tỷ giá: ${rate.toStringAsFixed(0)} đ/USD. FOB tương đương: \$${farmgate['usd_equivalent']}/tấn.',
+            ),
+          ],
+        ),
+      );
+    }
+
+    final icePrice = _toDouble(ice['value']);
+    if (icePrice > 0) {
+      final convertedVnd = (icePrice * rate / 1000).roundToDouble();
+      sources.add(
+        CoffeePriceSource(
+          id: 'ice-robusta',
+          name: 'Sàn ICE Robusta London',
+          description:
+              'Giá kỳ hạn sàn ICE London (${ice['contract'] ?? 'front_month'})',
+          updatedAt: updatedAt,
+          quotes: [
+            CoffeeQuote(
+              sourceId: 'ice-robusta',
+              source: 'ICE London',
+              region: 'London',
+              price: convertedVnd,
+              changePercent: _toDouble(ice['change_pct']),
+              updatedAt: updatedAt,
+              buyPrice: convertedVnd,
+              sellPrice: convertedVnd,
+              note:
+                  'Giá quốc tế: $icePrice USD/tấn. Quy đổi theo tỷ giá ${rate.toStringAsFixed(0)} đ/USD.',
+            ),
+          ],
+        ),
+      );
+    }
+
+    final arabicaPrice = _toDouble(arabica['value']);
+    if (arabicaPrice > 0) {
+      final convertedVnd = (arabicaPrice * 2.20462 * rate).roundToDouble();
+      sources.add(
+        CoffeePriceSource(
+          id: 'ice-arabica',
+          name: 'Sàn ICE Arabica New York',
+          description:
+              'Giá kỳ hạn sàn ICE New York (${arabica['contract'] ?? 'front_month'})',
+          updatedAt: updatedAt,
+          quotes: [
+            CoffeeQuote(
+              sourceId: 'ice-arabica',
+              source: 'ICE New York',
+              region: 'New York',
+              price: convertedVnd,
+              changePercent: _toDouble(arabica['change_pct']),
+              updatedAt: updatedAt,
+              buyPrice: convertedVnd,
+              sellPrice: convertedVnd,
+              note:
+                  'Giá quốc tế: $arabicaPrice USD/lb. Quy đổi theo tỷ giá ${rate.toStringAsFixed(0)} đ/USD.',
+            ),
+          ],
+        ),
+      );
+    }
+
+    return sources;
+  }
+
+  @override
+  Future<List<PricePoint>> fetchHistory(
+    String sourceId, {
+    int days = 14,
+  }) async {
+    try {
+      final uri = Uri.parse('$endpoint/history');
+      final response = client != null
+          ? await client!.get(uri).timeout(const Duration(seconds: 10))
+          : await http.get(uri).timeout(const Duration(seconds: 10));
+
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+        if (decoded is! Map) return const [];
+        final list = decoded['data'] as List? ?? [];
+        final points = <PricePoint>[];
+        for (final item in list.reversed) {
+          if (item is Map) {
+            final date =
+                DateTime.tryParse(item['date']?.toString() ?? '');
+            if (date != null) {
+              final double price;
+              if (sourceId == 'ice-robusta') {
+                final usdRate = _toDouble(item['usd_vnd'], 25420);
+                final iceUsd = _toDouble(item['ice_robusta_usd_tonne']);
+                price = (iceUsd * usdRate / 1000).roundToDouble();
+              } else if (sourceId == 'ice-arabica') {
+                final usdRate = _toDouble(item['usd_vnd'], 25420);
+                final arabicaUsd = _toDouble(item['ice_arabica_usd_lb']);
+                price = (arabicaUsd * 2.20462 * usdRate).roundToDouble();
+              } else {
+                price = _toDouble(item['vietnam_farmgate_vnd_kg']);
+              }
+              if (price > 0) {
+                points.add(PricePoint(date: date, price: price));
+              }
+            }
+          }
+        }
+        if (points.length > days) {
+          return points.sublist(points.length - days);
+        }
+        return points;
+      }
+    } catch (_) {}
+    return const [];
+  }
+}
+
 /// API giá đang dùng trong app (được gắn khi khởi động).
-CoffeePriceApi activeCoffeePriceApi = const MockCoffeePriceApi();
+CoffeePriceApi activeCoffeePriceApi = const BuonMaThuotCoffeePriceApi();
 
 double _toDouble(dynamic value, [double fallback = 0]) {
   if (value is num) return value.toDouble();

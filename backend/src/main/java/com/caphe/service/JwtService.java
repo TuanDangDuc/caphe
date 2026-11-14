@@ -7,6 +7,7 @@ import io.jsonwebtoken.security.Keys;
 import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.Date;
+import java.util.UUID;
 import java.util.function.Function;
 import javax.crypto.SecretKey;
 import org.springframework.beans.factory.annotation.Value;
@@ -36,6 +37,11 @@ public class JwtService {
 
     public String extractUsername(String token) {
         return extractClaim(token, Claims::getSubject);
+    }
+
+    public UUID extractNongHoId(String token) {
+        String idStr = extractClaim(token, claims -> claims.get("nongHoId", String.class));
+        return idStr != null ? UUID.fromString(idStr) : null;
     }
 
     public boolean isValid(String token, String phoneNumber) {
