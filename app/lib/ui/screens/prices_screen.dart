@@ -131,28 +131,50 @@ class _SourceCard extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Text(
-                quote == null ? '—' : formatVnd(quote.price),
-                style: const TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w700,
-                  color: clayDeep,
-                  letterSpacing: -0.6,
+              Expanded(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.bottomLeft,
+                        child: Text(
+                          quote == null ? '—' : formatVnd(quote.price),
+                          style: const TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.w700,
+                            color: clayDeep,
+                            letterSpacing: -0.6,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const Padding(
+                      padding: EdgeInsets.only(bottom: 5, left: 3),
+                      child: Text('đ/kg',
+                          style: TextStyle(fontSize: 10, color: muted)),
+                    ),
+                  ],
                 ),
               ),
-              const Padding(
-                padding: EdgeInsets.only(bottom: 5, left: 3),
-                child: Text('đ/kg',
-                    style: TextStyle(fontSize: 10, color: muted)),
-              ),
               const SizedBox(width: 8),
-              if (quote != null)
+              if (quote != null) ...[
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: PriceSparkline(changePercent: quote.changePercent),
+                ),
+                const SizedBox(width: 6),
                 Padding(
                   padding: const EdgeInsets.only(bottom: 4),
                   child: TrendChip(value: quote.changePercent),
                 ),
-              const Spacer(),
-              const Icon(Icons.chevron_right_rounded, size: 18, color: graphite),
+                const SizedBox(width: 4),
+              ],
+              const Padding(
+                padding: EdgeInsets.only(bottom: 4),
+                child: Icon(Icons.chevron_right_rounded, size: 18, color: graphite),
+              ),
             ],
           ),
           const SizedBox(height: 9),

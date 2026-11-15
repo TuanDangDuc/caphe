@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../data/app_scope.dart';
+import '../../features/auth/auth_screen.dart';
+import '../../features/auth/auth_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/money.dart';
 import '../widgets/ui_kit.dart';
@@ -286,6 +288,22 @@ class SettingsScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 16),
+        // ── Tài khoản ─────────────────────────────────────────────────────────
+        const SectionHeader(title: 'Tài khoản'),
+        SurfaceCard(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          child: Column(
+            children: [
+              _MenuTile(
+                icon: Icons.logout_rounded,
+                title: 'Đăng xuất',
+                caption: 'Xóa phiên đăng nhập trên thiết bị này',
+                onTap: () => _confirmLogout(context),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
         // ── Giới thiệu ────────────────────────────────────────────────────────
         const SectionHeader(title: 'Giới thiệu'),
         SurfaceCard(
@@ -350,6 +368,41 @@ class SettingsScreen extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _confirmLogout(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Đăng xuất'),
+        content: const Text('Bà con có chắc muốn đăng xuất khỏi ứng dụng?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Hủy'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: FilledButton.styleFrom(
+              backgroundColor: statusRed,
+              foregroundColor: surfaceLift,
+            ),
+            child: const Text('Đăng xuất'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true && context.mounted) {
+      await AuthService.logout();
+      if (context.mounted) {
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(builder: (_) => const AuthScreen()),
+          (route) => false,
+        );
+      }
+    }
   }
 }
 

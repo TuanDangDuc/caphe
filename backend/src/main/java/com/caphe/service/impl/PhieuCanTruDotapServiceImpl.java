@@ -12,14 +12,17 @@ import com.caphe.repository.MuaVuRepository;
 import com.caphe.repository.PhieuCanTruDotapRepository;
 import com.caphe.service.PhieuCanTruDotapService;
 import com.caphe.util.SecurityUtils;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
+@Transactional
 public class PhieuCanTruDotapServiceImpl implements PhieuCanTruDotapService {
   private final PhieuCanTruDotapRepository repository;
   private final MuaVuRepository muaVuRepository;
@@ -65,7 +68,20 @@ public class PhieuCanTruDotapServiceImpl implements PhieuCanTruDotapService {
             .muaVu(muaVu)
             .daiLy(daiLy)
             .build();
-    return toResponse(repository.save(entity));
+    PhieuCanTruDotap savedEntity = repository.save(entity);
+    BigDecimal netKg =
+        savedEntity.getKhoiLuongThucNhanKg() != null
+            ? savedEntity.getKhoiLuongThucNhanKg()
+            : savedEntity.getTongSoCanKg();
+    if (netKg != null && netKg.compareTo(BigDecimal.ZERO) > 0) {
+      BigDecimal currentStock =
+          daiLy.getTongTonKhoNguyenKg() != null
+              ? daiLy.getTongTonKhoNguyenKg()
+              : BigDecimal.ZERO;
+      daiLy.setTongTonKhoNguyenKg(currentStock.add(netKg));
+      daiLyRepository.save(daiLy);
+    }
+    return toResponse(savedEntity);
   }
 
   public PhieuCanTruDotapResponse update(UUID id, PhieuCanTruDotapRequest request) {

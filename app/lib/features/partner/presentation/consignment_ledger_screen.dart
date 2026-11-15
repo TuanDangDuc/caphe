@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../data/app_scope.dart';
 import '../../../models/virtual_consignment.dart';
 import '../../../services/pricing_simulation_service.dart';
 import '../data/partner_api_service.dart';
@@ -11,10 +12,14 @@ class ConsignmentLedgerScreen extends StatefulWidget {
     super.key,
     required this.isWide,
     this.onOpenSimulation,
+    this.api,
+    this.pricingService,
   });
 
   final bool isWide;
   final ValueChanged<VirtualConsignment>? onOpenSimulation;
+  final PartnerApiService? api;
+  final PricingSimulationService? pricingService;
 
   @override
   State<ConsignmentLedgerScreen> createState() =>
@@ -23,10 +28,10 @@ class ConsignmentLedgerScreen extends StatefulWidget {
 
 class _ConsignmentLedgerScreenState
     extends State<ConsignmentLedgerScreen> {
-  final PartnerApiService _api = PartnerApiService();
+  late final PartnerApiService _api = widget.api ?? PartnerApiService();
 
-  final PricingSimulationService _pricingService =
-      const PricingSimulationService();   
+  late final PricingSimulationService _pricingService =
+      widget.pricingService ?? const PricingSimulationService();
 
   final TextEditingController _searchController =
       TextEditingController();
@@ -273,6 +278,21 @@ String _formatNumber(double value) {
   }
 
   Widget _buildConsignmentCard(VirtualConsignment item) {
+    double baseCost = 0.0;
+    try {
+      baseCost = AppScope.read(context).costPerKg();
+    } catch (_) {}
+    final effectiveBase = baseCost > 0 ? baseCost : 40000.0;
+    final report = _pricingService.calculateDynamicBreakEvenPrice(
+      baseBreakEvenPricePerKg: effectiveBase,
+      consignedWeightKg: item.weightKg,
+      loans: _getDealerLoans(item.dealerId),
+    );
+
+    final showWarning = (item.donGia > 0 &&
+            item.donGia < report.currentDynamicBreakEvenPricePerKg) ||
+        report.isErosionWarning;
+
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       elevation: 1,
@@ -306,7 +326,7 @@ String _formatNumber(double value) {
               ],
             ),
             const SizedBox(height: 12),
-_buildInfoRow('Đại lý', item.dealer),
+            _buildInfoRow('Đại lý', item.dealer),
             _buildInfoRow(
               'Năm canh tác',
               item.cropYear == 0
@@ -327,23 +347,113 @@ _buildInfoRow('Đại lý', item.dealer),
             ),
             if (item.note.isNotEmpty)
               _buildInfoRow('Loại xử lý', item.note),
-            const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                onPressed: () {
-                  if (widget.onOpenSimulation != null) {
-                    widget.onOpenSimulation!(item);
-                  } else {
-                    _showSimulation(item);
-                  }
-                },
-                icon: const Icon(Icons.calculate_outlined),
-                label: const Text('Chốt giá thử'),
+            if (showWarning) ...[
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFF8E1),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: const Color(0xFFFFB300)),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(
+                      Icons.warning_amber_rounded,
+                      color: Color(0xFFE65100),
+                      size: 20,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            item.donGia > 0 &&
+                                    item.donGia <
+                                        report.currentDynamicBreakEvenPricePerKg
+                                ? 'Cảnh báo: Giá ký gửi (${_formatNumber(item.donGia)} đ/kg) thấp hơn giá hòa vốn (${_formatNumber(report.currentDynamicBreakEvenPricePerKg)} đ/kg).'
+                                : 'Cảnh báo: Lãi vay đang xói mòn lợi nhuận. Giá hòa vốn: ${_formatNumber(report.currentDynamicBreakEvenPricePerKg)} đ/kg.',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFFBF360C),
+                            ),
+                          ),
+                          if (report.monthlyBreakEvenIncreasePerKg > 0) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              'Lãi vay làm tăng giá hòa vốn: +${_formatNumber(report.monthlyBreakEvenIncreasePerKg)} đ/kg/tháng.',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                color: Color(0xFFE65100),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
+            ],
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => _showEditConsignmentDialog(item),
+                    icon: const Icon(Icons.edit_outlined, size: 18),
+                    label: const Text('Sửa phiếu'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () {
+                      if (widget.onOpenSimulation != null) {
+                        widget.onOpenSimulation!(item);
+                      } else {
+                        _showSimulation(item);
+                      }
+                    },
+                    icon: const Icon(Icons.calculate_outlined, size: 18),
+                    label: const Text('Chốt giá thử'),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Future<void> _showEditConsignmentDialog(VirtualConsignment item) async {
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => _EditConsignmentDialog(
+        item: item,
+        onSave: (weight, price, note) async {
+          final requestBody = <String, dynamic>{
+            'khoiLuongThucNhanKg': weight,
+            'donGiaGiaoDich': price,
+            'thanhTien': weight * price,
+            'loaiXuLy': note,
+            if (item.dealerId.isNotEmpty) 'daiLyId': item.dealerId,
+            if (item.muaVuId.isNotEmpty) 'muaVuId': item.muaVuId,
+          };
+          await _api.updateConsignment(item.id, requestBody);
+          await _loadData();
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Đã cập nhật phiếu cân thành công!'),
+              ),
+            );
+          }
+        },
       ),
     );
   }
@@ -657,6 +767,174 @@ Icons.receipt_long_outlined,
                     ],
                   ),
       ),
+    );
+  }
+}
+
+class _EditConsignmentDialog extends StatefulWidget {
+  const _EditConsignmentDialog({
+    required this.item,
+    required this.onSave,
+  });
+
+  final VirtualConsignment item;
+  final Future<void> Function(double weight, double price, String note) onSave;
+
+  @override
+  State<_EditConsignmentDialog> createState() => _EditConsignmentDialogState();
+}
+
+class _EditConsignmentDialogState extends State<_EditConsignmentDialog> {
+  late final TextEditingController _weightController;
+  late final TextEditingController _priceController;
+  late final TextEditingController _processingController;
+
+  String? _error;
+  bool _isSaving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _weightController = TextEditingController(
+      text: widget.item.weightKg > 0
+          ? widget.item.weightKg
+              .toStringAsFixed(1)
+              .replaceAll(RegExp(r'\.0$'), '')
+          : '',
+    );
+    _priceController = TextEditingController(
+      text: widget.item.donGia > 0
+          ? widget.item.donGia.toStringAsFixed(0)
+          : '',
+    );
+    _processingController = TextEditingController(text: widget.item.note);
+  }
+
+  @override
+  void dispose() {
+    _weightController.dispose();
+    _priceController.dispose();
+    _processingController.dispose();
+    super.dispose();
+  }
+
+  double _toDouble(dynamic value) {
+    if (value == null) return 0;
+    if (value is num) return value.toDouble();
+    return double.tryParse(value.toString().replaceAll(',', '.')) ?? 0;
+  }
+
+  Future<void> _submit() async {
+    final weight = _toDouble(_weightController.text);
+    final price = _toDouble(_priceController.text);
+    final note = _processingController.text.trim();
+
+    if (weight <= 0) {
+      setState(() {
+        _error = 'Khối lượng thực nhận phải lớn hơn 0.';
+      });
+      return;
+    }
+
+    setState(() {
+      _isSaving = true;
+      _error = null;
+    });
+
+    try {
+      await widget.onSave(weight, price, note);
+      if (mounted) {
+        Navigator.pop(context);
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isSaving = false;
+          _error = 'Không thể lưu: $e';
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Sửa phiếu cân'),
+      content: SingleChildScrollView(
+        child: SizedBox(
+          width: 400,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Mã phiếu: ${widget.item.id}',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              Text(
+                'Đại lý: ${widget.item.dealer}',
+                style: TextStyle(color: Colors.grey.shade700),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: _weightController,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(
+                  labelText: 'Khối lượng thực nhận (kg) *',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _priceController,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(
+                  labelText: 'Đơn giá giao dịch (đ/kg)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _processingController,
+                decoration: const InputDecoration(
+                  labelText: 'Loại xử lý / ghi chú',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              if (_error != null) ...[
+                const SizedBox(height: 12),
+                Text(
+                  _error!,
+                  style: const TextStyle(color: Colors.red, fontSize: 13),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _isSaving ? null : () => Navigator.pop(context),
+          child: const Text('Hủy'),
+        ),
+        FilledButton(
+          onPressed: _isSaving ? null : _submit,
+          child: _isSaving
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
+                )
+              : const Text('Lưu thay đổi'),
+        ),
+      ],
     );
   }
 }

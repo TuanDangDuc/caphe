@@ -40,20 +40,25 @@ public class HttpSmsGatewayService implements SmsGatewayService {
     public void sendOtp(String phoneNumber, String otp) {
         if (providerUrl == null || providerUrl.isBlank()
             || apiKey == null || apiKey.isBlank()
-            || secretKey == null || secretKey.isBlank()
-            || brandname == null || brandname.isBlank()) {
+            || secretKey == null || secretKey.isBlank()) {
             throw new IllegalStateException(
                 "Chưa cấu hình eSMS gateway. Điền SMS_PROVIDER_URL, SMS_PROVIDER_API_KEY, "
-                    + "SMS_PROVIDER_SECRET_KEY và SMS_PROVIDER_BRANDNAME.");
+                    + "và SMS_PROVIDER_SECRET_KEY.");
         }
-        String content = otp + " la ma xac minh dang ky Baotrixemay cua ban";
+        String content;
+        if (template != null && !template.isBlank()) {
+            content = template.contains("%s") ? String.format(template, otp) : template.replace("{otp}", otp);
+        } else {
+            content = otp + " la ma xac minh OTP ung dung Ca Phe cua ban";
+        }
+        String effectiveBrandname = (brandname != null && !brandname.isBlank()) ? brandname : "CaPhe";
         Map<String, String> request = Map.of(
             "ApiKey", apiKey,
             "SecretKey", secretKey,
             "Phone", toLocalPhoneNumber(phoneNumber),
             "Content", content,
             "SmsType", smsType,
-            "Brandname", brandname,
+            "Brandname", effectiveBrandname,
             "IsUnicode", isUnicode,
             "Sandbox", sandbox
         );

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../data/app_scope.dart';
+import '../../features/auth/auth_screen.dart';
+import '../../features/auth/auth_service.dart';
 import '../../theme/app_theme.dart';
 import '../widgets/ui_kit.dart';
 import 'expense_form_screen.dart';
@@ -365,6 +367,43 @@ class _Rail extends StatelessWidget {
                       ),
                     ],
                   ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.logout_rounded, size: 18, color: graphite),
+                  tooltip: 'Đăng xuất',
+                  onPressed: () async {
+                    final confirmed = await showDialog<bool>(
+                      context: context,
+                      builder: (dialogContext) => AlertDialog(
+                        title: const Text('Đăng xuất'),
+                        content: const Text('Bà con có chắc muốn đăng xuất?'),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.pop(dialogContext, false),
+                            child: const Text('Hủy'),
+                          ),
+                          FilledButton(
+                            onPressed: () => Navigator.pop(dialogContext, true),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: statusRed,
+                              foregroundColor: surfaceLift,
+                            ),
+                            child: const Text('Đăng xuất'),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (confirmed == true && context.mounted) {
+                      await AuthService.logout();
+                      if (context.mounted) {
+                        Navigator.pushAndRemoveUntil(
+                          context,
+                          MaterialPageRoute(builder: (_) => const AuthScreen()),
+                          (route) => false,
+                        );
+                      }
+                    }
+                  },
                 ),
               ],
             ),

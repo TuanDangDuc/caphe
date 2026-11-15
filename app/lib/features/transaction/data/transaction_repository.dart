@@ -104,7 +104,15 @@ class TransactionRepository {
     final remote = _remote;
     if (remote != null && _isUuid(ticket.id)) {
       try {
-        final saved = await remote.updateTicket(ticket);
+        WeighingTicket linked = ticket;
+        try {
+          final dealers = await remote.fetchDealers();
+          final seasons = await remote.fetchSeasonIds();
+          if (dealers.isNotEmpty || seasons.isNotEmpty) {
+            linked = _withServerLinks(ticket, dealers, seasons);
+          }
+        } catch (_) {}
+        final saved = await remote.updateTicket(linked);
         final i = _tickets.indexWhere((t) => t.id == ticket.id);
         if (i >= 0) {
           _tickets[i] = saved.copyWith(

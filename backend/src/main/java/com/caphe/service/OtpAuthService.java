@@ -128,6 +128,9 @@ public class OtpAuthService {
     }
 
     public static String normalize(String value) {
+        if (value == null || value.isBlank()) {
+            throw new AuthException(HttpStatus.BAD_REQUEST, "Số điện thoại không hợp lệ");
+        }
         String phone = value.replaceAll("[^0-9+]", "");
         if (phone.startsWith("0")) phone = "+84" + phone.substring(1);
         if (!phone.matches("^\\+[1-9][0-9]{7,14}$")) throw new AuthException(HttpStatus.BAD_REQUEST, "Số điện thoại không hợp lệ");

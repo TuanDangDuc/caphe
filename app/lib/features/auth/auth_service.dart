@@ -263,12 +263,55 @@ token.isEmpty ||
   }
 
   // =========================
+  // KIỂM TRA HẾT HẠN JWT
+  // =========================
+
+  static bool isTokenExpired(String token) {
+    try {
+      final parts = token.split('.');
+      if (parts.length != 3) {
+        return false;
+      }
+      final payload = utf8.decode(
+        base64Url.decode(base64Url.normalize(parts[1])),
+      );
+      final decoded = jsonDecode(payload);
+      if (decoded is! Map<String, dynamic>) {
+        return false;
+      }
+      final exp = decoded['exp'];
+      if (exp == null) {
+        return false;
+      }
+      final expSeconds = (exp is num)
+          ? exp.toInt()
+          : (exp is String ? int.tryParse(exp) : null);
+      if (expSeconds == null) {
+        return false;
+      }
+      final nowSeconds = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+      return nowSeconds >= expSeconds;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  // =========================
   // LẤY ACCESS TOKEN
   // =========================
 
-  static Future<String?> getAccessToken() {
-    return _storage.read(key: _tokenKey);
+  static Future<String?> getAccessToken() async {
+    final token = await _storage.read(key: _tokenKey);
+    if (token == null) return null;
+    if (isTokenExpired(token)) {
+      await logout();
+      return null;
+    }
+    return token;
   }
+
+  static Future<bool> isAuthenticated() async =>
+      (await getAccessToken()) != null;
 
   // =========================
   // HEADER XÁC THỰC API

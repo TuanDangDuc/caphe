@@ -11,4 +11,5 @@ import org.springframework.stereotype.Repository;
 public interface KhoanUngTruocRepository extends JpaRepository<KhoanUngTruoc, UUID> {
     List<KhoanUngTruoc> findByDaiLyNongHoId(UUID nongHoId);
     Optional<KhoanUngTruoc> findByIdAndDaiLyNongHoId(UUID id, UUID nongHoId);
+    List<KhoanUngTruoc> findByDaiLyIdOrderByNgayUngAsc(UUID daiLyId);
 }

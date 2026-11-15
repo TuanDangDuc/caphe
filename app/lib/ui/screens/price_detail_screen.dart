@@ -23,10 +23,8 @@ class _PriceDetailScreenState extends State<PriceDetailScreen> {
   void initState() {
     super.initState();
     _sources = activeCoffeePriceApi.fetchSources();
-    final source = widget.source;
-    if (source != null) {
-      _history = activeCoffeePriceApi.fetchHistory(source.id);
-    }
+    _history =
+        activeCoffeePriceApi.fetchHistory(widget.source?.id ?? '', days: 30);
   }
 
   void _openSource(CoffeePriceSource source) {
@@ -54,12 +52,16 @@ class _PriceDetailScreenState extends State<PriceDetailScreen> {
             if (widget.source != null) ...[
               _QuoteCard(source: widget.source!),
               const SizedBox(height: 12),
-              const SectionHeader(title: 'Diễn biến 14 ngày'),
+              const SectionHeader(title: 'Diễn biến 30 ngày'),
               _HistoryCard(history: _history),
               const SizedBox(height: 16),
               const SectionHeader(title: 'Nguồn khác'),
               _AllSources(future: _sources, onTap: _openSource, compact: true),
             ] else ...[
+              const SectionHeader(title: 'Diễn biến 30 ngày'),
+              _HistoryCard(history: _history),
+              const SizedBox(height: 16),
+              const SectionHeader(title: 'Nguồn tham khảo'),
               _AllSources(future: _sources, onTap: _openSource),
             ],
             const SizedBox(height: 12),
@@ -111,13 +113,19 @@ class _QuoteCard extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Text(
-                formatVnd(quote.price),
-                style: const TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.w700,
-                  color: clayDeep,
-                  letterSpacing: -0.8,
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.bottomLeft,
+                  child: Text(
+                    formatVnd(quote.price),
+                    style: const TextStyle(
+                      fontSize: 28,
+                      fontWeight: FontWeight.w700,
+                      color: clayDeep,
+                      letterSpacing: -0.8,
+                    ),
+                  ),
                 ),
               ),
               const Padding(
@@ -146,7 +154,30 @@ class _QuoteCard extends StatelessWidget {
             label: 'Cập nhật lúc',
             value: formatClock(quote.updatedAt),
           ),
-          StatLine(label: 'Nguồn', value: source.name),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Nguồn',
+                  style: TextStyle(fontSize: 12, color: muted),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    source.name,
+                    textAlign: TextAlign.right,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: ink,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
           if (quote.note.isNotEmpty) ...[
             const SizedBox(height: 8),
             Text(
@@ -193,22 +224,33 @@ class _HistoryCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Text(
-                    '${formatVnd(last)} đ/kg',
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: ink,
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            '${formatVnd(last)} đ/kg',
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              color: ink,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          TrendChip(value: delta),
+                        ],
+                      ),
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  TrendChip(value: delta),
-                  const Spacer(),
-                  Text(
-                    'cao ${formatVnd(maxValue)} · thấp ${formatVnd(minValue)}',
-                    style: const TextStyle(fontSize: 9, color: graphite),
-                  ),
                 ],
+              ),
+              const SizedBox(height: 3),
+              Text(
+                'cao ${formatVnd(maxValue)} · thấp ${formatVnd(minValue)}',
+                style: const TextStyle(fontSize: 9, color: graphite),
               ),
               const SizedBox(height: 12),
               SizedBox(
@@ -219,7 +261,7 @@ class _HistoryCard extends StatelessWidget {
                     for (final point in points)
                       Expanded(
                         child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 1.5),
+                          padding: const EdgeInsets.symmetric(horizontal: 1),
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.end,
                             children: [

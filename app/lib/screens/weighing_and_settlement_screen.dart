@@ -4,6 +4,7 @@ import '../data/kett_table.dart';
 import '../models/price_closure.dart';
 import '../models/virtual_consignment.dart';
 import '../theme/app_theme.dart';
+import '../ui/widgets/price_board.dart';
 import '../utils/formatters.dart';
 
 class WeighingAndSettlementScreen extends StatefulWidget {
@@ -264,6 +265,16 @@ class _WeighingAndSettlementScreenState
         _calculatorCard(
           title: '03 · Mô phỏng / chốt giá',
           children: [
+            PriceBoard(
+              title: 'Giá tham khảo',
+              showOpenAll: true,
+              onPickPrice: (price) {
+                setState(() {
+                  priceController.text = price.round().toString();
+                });
+              },
+            ),
+            const SizedBox(height: 12),
             if (widget.consignments.isEmpty)
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 8),
@@ -274,7 +285,8 @@ class _WeighingAndSettlementScreenState
               )
             else ...[
               DropdownButtonFormField<String>(
-                value: selectedConsignment?.id,
+                isExpanded: true,
+                initialValue: selectedConsignment?.id,
                 decoration:
                     const InputDecoration(labelText: 'Chọn tồn kho ký gửi'),
                 items: widget.consignments

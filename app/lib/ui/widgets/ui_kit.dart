@@ -757,6 +757,110 @@ class TrendChip extends StatelessWidget {
   }
 }
 
+/// Sparkline nhỏ gọn (36x14) vẽ đường xu hướng giá trực quan bằng CustomPainter.
+class PriceSparkline extends StatelessWidget {
+  const PriceSparkline({
+    super.key,
+    required this.changePercent,
+    this.points,
+    this.width = 36,
+    this.height = 14,
+    this.color,
+  });
+
+  final double changePercent;
+  final List<double>? points;
+  final double width;
+  final double height;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final strokeColor = color ?? (changePercent >= 0 ? olive : statusRed);
+    return CustomPaint(
+      size: Size(width, height),
+      painter: PriceSparklinePainter(
+        changePercent: changePercent,
+        points: points,
+        color: strokeColor,
+      ),
+    );
+  }
+}
+
+class PriceSparklinePainter extends CustomPainter {
+  const PriceSparklinePainter({
+    required this.changePercent,
+    this.points,
+    required this.color,
+  });
+
+  final double changePercent;
+  final List<double>? points;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 1.6
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..style = PaintingStyle.stroke
+      ..isAntiAlias = true;
+
+    final path = Path();
+    final w = size.width;
+    final h = size.height;
+
+    if (points != null && points!.length >= 2) {
+      final pts = points!;
+      final minVal = pts.reduce((a, b) => a < b ? a : b);
+      final maxVal = pts.reduce((a, b) => a > b ? a : b);
+      final range = (maxVal - minVal).abs() < 1e-4 ? 1.0 : maxVal - minVal;
+      final dx = w / (pts.length - 1);
+
+      path.moveTo(0, h - ((pts[0] - minVal) / range * (h - 4) + 2));
+      for (var i = 1; i < pts.length; i++) {
+        final x = i * dx;
+        final y = h - ((pts[i] - minVal) / range * (h - 4) + 2);
+        path.lineTo(x, y);
+      }
+      canvas.drawPath(path, paint);
+      final lastY = h - ((pts.last - minVal) / range * (h - 4) + 2);
+      final dotPaint = Paint()
+        ..color = color
+        ..style = PaintingStyle.fill
+        ..isAntiAlias = true;
+      canvas.drawCircle(Offset(w, lastY), 1.8, dotPaint);
+      return;
+    }
+
+    final upward = changePercent >= 0;
+    final startY = upward ? h * 0.8 : h * 0.2;
+    final midY1 = upward ? h * 0.65 : h * 0.35;
+    final midY2 = upward ? h * 0.45 : h * 0.55;
+    final endY = upward ? h * 0.15 : h * 0.85;
+
+    path.moveTo(0, startY);
+    path.cubicTo(w * 0.3, midY1, w * 0.6, midY2, w, endY);
+
+    canvas.drawPath(path, paint);
+
+    final dotPaint = Paint()
+      ..color = color
+      ..style = PaintingStyle.fill
+      ..isAntiAlias = true;
+    canvas.drawCircle(Offset(w, endY), 1.8, dotPaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant PriceSparklinePainter oldDelegate) =>
+      oldDelegate.changePercent != changePercent ||
+      oldDelegate.color != color ||
+      oldDelegate.points != points;
+}
+
 class MeterBar extends StatelessWidget {
   const MeterBar({
     super.key,

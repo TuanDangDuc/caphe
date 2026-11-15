@@ -174,7 +174,10 @@ class MockCoffeePriceApi implements CoffeePriceApi {
     String sourceId, {
     int days = 14,
   }) async {
-    final index = _sources.indexWhere((source) => source['id'] == sourceId);
+    var index = _sources.indexWhere((source) => source['id'] == sourceId);
+    if (index < 0) {
+      index = _sources.isNotEmpty ? 0 : -1;
+    }
     if (index < 0) return const [];
     await Future<void>.delayed(const Duration(milliseconds: 160));
     final now = DateTime.now();
@@ -220,8 +223,9 @@ class SpringCoffeePriceApi implements CoffeePriceApi {
     String sourceId, {
     int days = 14,
   }) async {
+    final sanitizedId = sourceId.trim().isEmpty ? 'default' : sourceId.trim();
     final response = await http.get(
-      Uri.parse('$_base/api/prices/$sourceId/history?days=$days'),
+      Uri.parse('$_base/api/prices/$sanitizedId/history?days=$days'),
       headers: await AuthService.getAuthHeaders(),
     ).timeout(const Duration(seconds: 15));
     if (response.statusCode < 200 || response.statusCode >= 300) {

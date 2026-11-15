@@ -212,7 +212,15 @@ class _QuoteRow extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 3),
-                if (quote != null) TrendChip(value: quote.changePercent),
+                if (quote != null)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      PriceSparkline(changePercent: quote.changePercent),
+                      const SizedBox(width: 6),
+                      TrendChip(value: quote.changePercent),
+                    ],
+                  ),
               ],
             ),
             const Icon(Icons.chevron_right_rounded, size: 16, color: graphite),
