@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -210,6 +210,89 @@ class AuthService {
       return {
         'success': false,
         'message': 'Không thể kết nối máy chủ.',
+      };
+    }
+  }
+
+  // =========================
+  // ĐĂNG NHẬP / ĐĂNG KÝ MẬT KHẨU
+  // =========================
+
+  static Future<Map<String, dynamic>> login({
+    required String identifier,
+    required String password,
+  }) =>
+      _postAuth(
+        '/api/auth/login',
+        {'identifier': identifier.trim(), 'password': password},
+        fallbackError: 'Tài khoản hoặc mật khẩu không đúng.',
+      );
+
+  static Future<Map<String, dynamic>> register({
+    required String hoTen,
+    required String identifier,
+    required String password,
+    String? khuVuc,
+  }) =>
+      _postAuth(
+        '/api/auth/register',
+        {
+          'hoTen': hoTen.trim(),
+          'identifier': identifier.trim(),
+          'password': password,
+          if (khuVuc != null && khuVuc.trim().isNotEmpty)
+            'khuVuc': khuVuc.trim(),
+        },
+        fallbackError: 'Không thể đăng ký tài khoản.',
+      );
+
+  static Future<Map<String, dynamic>> resetPassword({
+    required String identifier,
+    required String otp,
+    required String newPassword,
+  }) =>
+      _postAuth(
+        '/api/auth/reset-password',
+        {
+          'identifier': identifier.trim(),
+          'otp': otp.trim(),
+          'newPassword': newPassword,
+        },
+        fallbackError: 'Không thể đặt lại mật khẩu.',
+      );
+
+  static Future<Map<String, dynamic>> _postAuth(
+    String path,
+    Map<String, dynamic> body, {
+    required String fallbackError,
+  }) async {
+    try {
+      final response = await http
+          .post(
+            Uri.parse('$baseUrl$path'),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode(body),
+          )
+          .timeout(const Duration(seconds: 20));
+      final data = _decodeResponse(response);
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        return await _saveAuthResponse(data);
+      }
+      return {
+        'success': false,
+        'message': data['message']?.toString().isNotEmpty == true
+            ? data['message'].toString()
+            : fallbackError,
+      };
+    } on TimeoutException {
+      return {
+        'success': false,
+        'message': 'Kết nối quá thời gian chờ.',
+      };
+    } catch (_) {
+      return {
+        'success': false,
+        'message': 'Không thể kết nối máy chủ. Hãy kiểm tra backend.',
       };
     }
   }
