@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:caphe_app/data/app_scope.dart';
 import 'package:caphe_app/data/app_store.dart';
+import 'package:caphe_app/features/transaction/data/transaction_repository.dart';
+import 'package:caphe_app/features/transaction/models/weighing_ticket.dart';
 import 'package:caphe_app/features/transaction/presentation/real_price_closure_screen.dart';
 import 'package:caphe_app/features/transaction/presentation/season_settlement_screen.dart';
 import 'package:caphe_app/features/transaction/presentation/settlement_form.dart';
@@ -321,13 +323,73 @@ void main() {
       expect(points[1].price, equals(82500.0));
     });
 
-    test('MockCoffeePriceApi.fetchHistory falls back to index 0 on empty or unknown sourceId', () async {
-      const api = MockCoffeePriceApi();
-      final pointsEmpty = await api.fetchHistory('', days: 30);
-      expect(pointsEmpty, hasLength(30));
+    test('BuonMaThuotCoffeePriceApi.fetchHistory falls back to farmgate on unknown sourceId', () async {
+      final mockClient = MockClient((request) async {
+        return http.Response(
+          jsonEncode({
+            'data': [
+              {
+                'date': '2026-04-14',
+                'vietnam_farmgate_vnd_kg': 83100,
+                'ice_robusta_usd_tonne': 4300,
+                'usd_vnd': 25420,
+              },
+              {
+                'date': '2026-04-13',
+                'vietnam_farmgate_vnd_kg': 82500,
+                'ice_robusta_usd_tonne': 4250,
+                'usd_vnd': 25420,
+              },
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      });
 
+      final api = BuonMaThuotCoffeePriceApi(client: mockClient);
       final pointsUnknown = await api.fetchHistory('unknown-source-xyz', days: 30);
-      expect(pointsUnknown, hasLength(30));
+      expect(pointsUnknown, hasLength(2));
+      expect(pointsUnknown[0].price, equals(82500.0));
+      expect(pointsUnknown[1].price, equals(83100.0));
+    });
+
+    test('BuonMaThuotCoffeePriceApi.fetchSources parses optional provincial quotes', () async {
+      final mockClient = MockClient((request) async {
+        return http.Response(
+          jsonEncode({
+            'timestamp': '2026-04-14T08:00:00Z',
+            'usd_vnd': 25420,
+            'vietnam_farmgate': {
+              'value': 115200,
+              'region': 'Đắk Lắk',
+              'change_pct': 0.5,
+              'usd_equivalent': 4532,
+            },
+            'provinces': [
+              {'region': 'Đắk Lắk', 'price': 115200, 'change_pct': 0.5},
+              {'region': 'Đắk Nông', 'price': 115400, 'change_pct': 0.6},
+              {'region': 'Gia Lai', 'price': 115000, 'change_pct': 0.4},
+              {'region': 'Lâm Đồng', 'price': 114400, 'change_pct': 0.3},
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      });
+
+      final api = BuonMaThuotCoffeePriceApi(client: mockClient);
+      final sources = await api.fetchSources();
+
+      expect(sources, hasLength(1));
+      expect(sources.first.quotes.map((q) => q.region).toList(), [
+        'Đắk Lắk',
+        'Đắk Nông',
+        'Gia Lai',
+        'Lâm Đồng',
+      ]);
+      expect(sources.first.quotes[1].price, equals(115400.0));
+      expect(sources.first.quotes[3].price, equals(114400.0));
     });
   });
 
@@ -809,6 +871,306 @@ void main() {
       expect(find.text('Công cụ tính quy chuẩn'), findsOneWidget);
       expect(find.text('01 · Khối lượng & quy chuẩn Kett II'), findsOneWidget);
       expect(find.text('03 · Mô phỏng / chốt giá'), findsOneWidget);
+    });
+  });
+
+  group('Stock-Style Price & Intraday Multi-Timeframe Chart', () {
+    test('CoffeeQuote computes consistent TC reference price and delta amount', () {
+      final quote = CoffeeQuote(
+        sourceId: 'giacaphe-dak-lak',
+        source: 'giacaphe.com',
+        region: 'Đắk Lắk',
+        price: 71800,
+        changePercent: -2000 / 73800 * 100,
+        updatedAt: DateTime(2026, 11, 22, 15, 0),
+        referencePrice: 73800,
+        changeAmount: -2000,
+      );
+      expect(quote.effectiveReferencePrice, 73800.0);
+      expect(quote.effectiveChangeAmount, -2000.0);
+
+      final derived = CoffeeQuote(
+        sourceId: 'ice-robusta',
+        source: 'ICE London',
+        region: 'London',
+        price: 116042,
+        changePercent: 1.5,
+        updatedAt: DateTime(2026, 11, 22, 15, 0),
+      );
+      expect(derived.effectiveReferencePrice, closeTo(114327, 2));
+      expect(derived.effectiveChangeAmount, closeTo(1715, 2));
+    });
+
+    testWidgets('TrendChip shows neutral flat reference pill when changePercent is 0', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildAppTheme(),
+          home: const Scaffold(
+            body: Center(child: TrendChip(value: 0)),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byIcon(Icons.remove_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.arrow_upward_rounded), findsNothing);
+      expect(find.byIcon(Icons.arrow_downward_rounded), findsNothing);
+      expect(find.textContaining('0,00%'), findsOneWidget);
+    });
+
+    testWidgets('PriceDetailScreen switches 1G, 4G, 24G, 7N, 30N timeframes with stock TC comparison on 320px viewport', (tester) async {
+      tester.view.physicalSize = const Size(320, 600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final now = DateTime(2026, 11, 22, 15, 20);
+      final source = CoffeePriceSource(
+        id: 'giacaphe-dak-lak',
+        name: 'Cà phê Đắk Lắk',
+        description: 'Giá thu mua tại Đắk Lắk (giacaphe.com)',
+        updatedAt: now,
+        quotes: [
+          CoffeeQuote(
+            sourceId: 'giacaphe-dak-lak',
+            source: 'giacaphe.com',
+            region: 'Đắk Lắk',
+            price: 71800,
+            changePercent: -2000 / 73800 * 100,
+            updatedAt: now,
+            referencePrice: 73800,
+            changeAmount: -2000,
+          ),
+        ],
+      );
+      final points = _generate30DayPoints(startPrice: 70000, step: 150);
+
+      activeCoffeePriceApi = _TestPriceApi(
+        sources: [source],
+        historyPoints: points,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildAppTheme(),
+          home: Scaffold(
+            body: PriceDetailScreen(source: source),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Tham chiếu (TC)'), findsOneWidget);
+      expect(find.textContaining('-2.000 đ'), findsWidgets);
+
+      await tester.scrollUntilVisible(find.text('1G'), 120);
+      for (final tf in const ['1G', '4G', '24G', '7N', '30N']) {
+        expect(find.text(tf), findsOneWidget);
+      }
+
+      for (final tf in const ['1G', '4G', '24G', '7N']) {
+        await tester.ensureVisible(find.text(tf));
+        await tester.tap(find.text(tf));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        if (tf != '7N') {
+          expect(find.text('Hiện tại'), findsOneWidget);
+          expect(find.textContaining('TC 73.800 · -2.000 đ'), findsOneWidget);
+        }
+      }
+    });
+  });
+
+  group('Direct Sale (BAN_NGAY) vs Consignment (KY_GUI) UX', () {
+    testWidgets('WeighingForm distinguishes KY_GUI optional price and BAN_NGAY auto-revenue', (tester) async {
+      tester.view.physicalSize = const Size(500, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      activeCoffeePriceApi = _TestPriceApi(sources: [_createTestSource()]);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildAppTheme(),
+          home: const Scaffold(
+            body: SingleChildScrollView(
+              child: WeighingForm(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Default is KY_GUI
+      expect(
+        find.text('Đơn giá tạm tính (đ/kg) — không bắt buộc'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Ký gửi: Ghi nhận số kg gửi'), findsOneWidget);
+
+      // Switch to BAN_NGAY
+      await tester.tap(find.text('Ký gửi'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Bán ngay').last);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Đơn giá bán ngay (đ/kg) *'), findsOneWidget);
+      expect(
+        find.textContaining('không cần qua Chốt giá'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('RealPriceClosureScreen excludes BAN_NGAY tickets from pending closure and lists them as settled', (tester) async {
+      tester.view.physicalSize = const Size(500, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(() => tester.runAsync(() => transactionRepo.clearLocal()));
+
+      activeCoffeePriceApi = _TestPriceApi(sources: [_createTestSource()]);
+      await tester.runAsync(() async {
+        await transactionRepo.clearLocal();
+        await transactionRepo.addTicket(
+          WeighingTicket(
+            id: 'pc-direct-ui',
+            muaVuId: '',
+            daiLyId: '',
+            tenDaiLy: 'Đại lý Minh Phát',
+            tongSoCanKg: 1000,
+            doAmDoDuoc: 15,
+            khoiLuongTinhKg: 1000,
+            khoiLuongThucNhanKg: 1000,
+            donGiaGiaoDich: 74000,
+            thanhTien: 74000000,
+            loaiXuLy: 'BAN_NGAY',
+            ngayCan: DateTime(2026, 11, 22),
+          ),
+        );
+      });
+
+      final store = AppStore.empty()..attachTransactions(transactionRepo);
+      expect(store.revenue(), 74000000);
+
+      await tester.pumpWidget(
+        AppScope(
+          store: store,
+          child: MaterialApp(
+            theme: buildAppTheme(),
+            home: const Scaffold(
+              body: RealPriceClosureScreen(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Chọn đại lý để chốt giá'), findsOneWidget);
+      expect(
+        find.textContaining('các phiếu "Bán ngay" đã tự cộng tiền'),
+        findsOneWidget,
+      );
+      expect(find.text('Đại lý Minh Phát · Bán ngay'), findsOneWidget);
+      expect(find.textContaining('Đã cộng tiền trực tiếp'), findsOneWidget);
+    });
+
+    testWidgets('RealPriceClosureScreen groups KY_GUI tickets per dealer once with expandable ticket details', (tester) async {
+      tester.view.physicalSize = const Size(500, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(() => tester.runAsync(() => transactionRepo.clearLocal()));
+
+      activeCoffeePriceApi = _TestPriceApi(sources: [_createTestSource()]);
+      await tester.runAsync(() async {
+        await transactionRepo.clearLocal();
+        await transactionRepo.addTicket(
+          WeighingTicket(
+            id: 'pc-kygui-1',
+            muaVuId: '',
+            daiLyId: '',
+            tenDaiLy: 'Đại lý Hòa Bình',
+            tongSoCanKg: 600,
+            doAmDoDuoc: 15,
+            khoiLuongTinhKg: 600,
+            khoiLuongThucNhanKg: 600,
+            donGiaGiaoDich: 0,
+            thanhTien: 0,
+            loaiXuLy: 'KY_GUI',
+            ngayCan: DateTime(2026, 11, 20),
+          ),
+        );
+        await transactionRepo.addTicket(
+          WeighingTicket(
+            id: 'pc-kygui-2',
+            muaVuId: '',
+            daiLyId: '',
+            tenDaiLy: 'Đại lý Hòa Bình',
+            tongSoCanKg: 400,
+            doAmDoDuoc: 15,
+            khoiLuongTinhKg: 400,
+            khoiLuongThucNhanKg: 400,
+            donGiaGiaoDich: 0,
+            thanhTien: 0,
+            loaiXuLy: 'KY_GUI',
+            ngayCan: DateTime(2026, 11, 21),
+          ),
+        );
+      });
+
+      final store = AppStore.empty()..attachTransactions(transactionRepo);
+      await tester.pumpWidget(
+        AppScope(
+          store: store,
+          child: MaterialApp(
+            theme: buildAppTheme(),
+            home: const Scaffold(
+              body: RealPriceClosureScreen(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Chọn đại lý để chốt giá'), findsOneWidget);
+      expect(find.text('Đại lý Hòa Bình'), findsOneWidget);
+      expect(find.text('Còn 1000.0 kg'), findsOneWidget);
+      expect(find.text('Gồm 2 phiếu cân ký gửi tại Đại lý Hòa Bình'), findsOneWidget);
+
+      await tester.tap(find.text('Xem 2 phiếu cân'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('PC-KYGUI-1'), findsOneWidget);
+      expect(find.textContaining('PC-KYGUI-2'), findsOneWidget);
+
+      // Select dealer to auto-fill closing weight
+      await tester.tap(find.text('Đại lý Hòa Bình'));
+      await tester.pumpAndSettle();
+      expect(find.text('1000'), findsOneWidget);
+
+      // Enable optional Kett II moisture/impurity deduction in RealPriceClosureScreen
+      final switchTile = find.text('Tính thêm trừ ẩm / tạp chất / trừ bì (Barem Kett II)');
+      await tester.ensureVisible(switchTile);
+      await tester.tap(switchTile);
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Vd: 18 (<15% không trừ)'),
+        '18',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Vd: 2 (>1% mới trừ)'),
+        '2',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Vd: 38500'),
+        '100000',
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Trừ ẩm Kett II (3.67%)'), findsOneWidget);
+      expect(find.text('−36.7 kg'), findsOneWidget);
+      expect(find.text('953.3 kg'), findsOneWidget);
     });
   });
 }

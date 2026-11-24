@@ -1,0 +1,23 @@
+# Normalize line endings across macOS, Windows, and Linux
+* text=auto eol=lf
+
+# Windows batch / PowerShell scripts
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Unix shell & Maven wrapper scripts
+*.sh text eol=lf
+mvnw text eol=lf
+
+# Binary files
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ico binary
+*.ttf binary
+*.otf binary
+*.jar binary
+*.keystore binary
+*.jks binary

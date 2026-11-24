@@ -7,6 +7,52 @@ import '../../theme/app_theme.dart';
 import '../../utils/money.dart';
 import '../widgets/ui_kit.dart';
 
+class _ModePill extends StatelessWidget {
+  const _ModePill({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
+        decoration: BoxDecoration(
+          color: selected ? surfaceLift : Colors.transparent,
+          borderRadius: BorderRadius.circular(8),
+          boxShadow: selected
+              ? const [
+                  BoxShadow(
+                    color: Color(0x14000000),
+                    blurRadius: 4,
+                    offset: Offset(0, 1),
+                  ),
+                ]
+              : null,
+        ),
+        alignment: Alignment.center,
+        child: Text(
+          label,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 11.5,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            color: selected ? clayDeep : muted,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _DeleteRow extends StatelessWidget {
   const _DeleteRow({
     required this.label,
@@ -45,6 +91,84 @@ class _DeleteRow extends StatelessWidget {
   }
 }
 
+class _CategorySpec {
+  const _CategorySpec({
+    required this.units,
+    required this.defaultUnit,
+    required this.quantityLabel,
+    required this.noteHint,
+  });
+
+  final List<String> units;
+  final String defaultUnit;
+  final String quantityLabel;
+  final String noteHint;
+}
+
+const _defaultCategorySpec = _CategorySpec(
+  units: ['món', 'cái', 'lần', 'kg', 'lít', 'công', 'bao', 'chuyến'],
+  defaultUnit: 'món',
+  quantityLabel: 'Số lượng',
+  noteHint: 'Mô tả thêm về khoản chi...',
+);
+
+const Map<String, _CategorySpec> _categorySpecs = {
+  'Phân bón': _CategorySpec(
+    units: ['kg', 'bao', 'tạ', 'tấn', 'lít', 'gói'],
+    defaultUnit: 'kg',
+    quantityLabel: 'Số lượng phân bón',
+    noteHint: 'VD: NPK 16-16-8, phân lân, phân chuồng, vi lượng...',
+  ),
+  'Phun thuốc': _CategorySpec(
+    units: ['chai', 'lít', 'gói', 'bình', 'phi', 'kg', 'lần'],
+    defaultUnit: 'chai',
+    quantityLabel: 'Số lượng thuốc',
+    noteHint: 'VD: Thuốc trừ nấm hồng, rệp sáp, sâu đục thân...',
+  ),
+  'Tưới nước': _CategorySpec(
+    units: ['kWh', 'giờ', 'lít dầu', 'ca', 'đợt', 'lần'],
+    defaultUnit: 'kWh',
+    quantityLabel: 'Số lượng tưới',
+    noteHint: 'VD: Tiền điện bơm tưới đợt 1, dầu chạy máy nổ...',
+  ),
+  'Nhân công': _CategorySpec(
+    units: ['công', 'ngày', 'kg tươi', 'tạ', 'bao', 'người'],
+    defaultUnit: 'công',
+    quantityLabel: 'Số công / lượng',
+    noteHint: 'VD: Công tỉa cành, làm cỏ, bỏ phân, hái khoán...',
+  ),
+  'Thuê đất': _CategorySpec(
+    units: ['năm', 'tháng', 'vụ', 'ha', 'sào'],
+    defaultUnit: 'năm',
+    quantityLabel: 'Thời lượng thuê',
+    noteHint: 'VD: Tiền thuê đất canh tác theo năm hoặc vụ...',
+  ),
+  'Đóng gói': _CategorySpec(
+    units: ['bao', 'cái', 'cuộn', 'bộ', 'kg'],
+    defaultUnit: 'bao',
+    quantityLabel: 'Số bao / vật tư',
+    noteHint: 'VD: Bao tải dứa, chỉ khâu bao, bạt phơi...',
+  ),
+  'Vận chuyển': _CategorySpec(
+    units: ['chuyến', 'tấn', 'tạ', 'bao', 'km', 'lần'],
+    defaultUnit: 'chuyến',
+    quantityLabel: 'Số chuyến chở',
+    noteHint: 'VD: Xe công nông chở cà từ rẫy về sân phơi...',
+  ),
+  'Sửa chữa': _CategorySpec(
+    units: ['lần', 'món', 'bộ', 'cái', 'công'],
+    defaultUnit: 'lần',
+    quantityLabel: 'Số lần / món sửa',
+    noteHint: 'VD: Sửa máy bơm, thay ống tưới, bảo dưỡng máy cắt cỏ...',
+  ),
+  'Vật tư khác': _CategorySpec(
+    units: ['món', 'cái', 'cuộn', 'bộ', 'mét', 'kg', 'lần'],
+    defaultUnit: 'món',
+    quantityLabel: 'Số lượng vật tư',
+    noteHint: 'VD: Kéo cắt cành, cưa, bạt hái cà, ống nước...',
+  ),
+};
+
 class ExpenseFormScreen extends StatefulWidget {
   const ExpenseFormScreen({super.key, this.existing});
 
@@ -59,38 +183,38 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
   late String category;
   late String stage;
   late String unit;
+  late bool _isLumpSum;
   late DateTime date;
   late final TextEditingController quantity;
   late final TextEditingController price;
   late final TextEditingController note;
 
-  static const _units = [
-    'kg',
-    'lít',
-    'công',
-    'bao',
-    'chuyến',
-    'tháng',
-    'lần',
-    'kWh'
-  ];
-
   bool get _editing => widget.existing != null;
+
+  _CategorySpec _specFor(String cat) =>
+      _categorySpecs[cat] ?? _defaultCategorySpec;
 
   @override
   void initState() {
     super.initState();
     final initial = widget.existing;
-    garden = initial?.khuVuon ?? gardenName;
+    final store = AppScope.read(context);
+    garden = initial?.khuVuon ?? store.season.khuVuon;
     category = initial?.loai ?? expenseCategories.first;
-    stage = initial?.giaiDoan ?? AppScope.read(context).currentStage;
-    unit = initial?.donVi ?? 'kg';
+    stage = initial?.giaiDoan ?? store.currentStage;
+    _isLumpSum = initial?.donVi == 'trọn gói';
+    final spec = _specFor(category);
+    unit = (initial == null || initial.donVi == 'trọn gói')
+        ? spec.defaultUnit
+        : initial.donVi;
     date = initial?.ngay ?? DateTime.now();
     quantity = TextEditingController(
-      text: initial == null ? '' : formatKg(initial.soLuong),
+      text: (initial == null || _isLumpSum) ? '' : formatKg(initial.soLuong),
     );
     price = TextEditingController(
-      text: initial == null ? '' : formatVnd(initial.donGia),
+      text: initial == null
+          ? ''
+          : formatVnd(_isLumpSum ? initial.soTien : initial.donGia),
     );
     note = TextEditingController(text: initial?.ghiChu ?? '');
   }
@@ -103,21 +227,41 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
     super.dispose();
   }
 
+  void _onCategoryChanged(String value) {
+    setState(() {
+      category = value;
+      unit = _specFor(value).defaultUnit;
+    });
+  }
+
   double _parse(String value) {
     final cleaned = value.replaceAll('.', '').replaceAll(',', '.').trim();
     return double.tryParse(cleaned) ?? 0;
   }
 
-  double get _total => _parse(quantity.text) * _parse(price.text);
+  double get _total => _isLumpSum
+      ? _parse(price.text)
+      : _parse(quantity.text) * _parse(price.text);
 
   Future<void> _save() async {
     final store = AppScope.read(context);
-    final soLuong = _parse(quantity.text);
-    final donGia = _parse(price.text);
-    if (soLuong <= 0 || donGia <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text('Vui lòng nhập số lượng và đơn giá lớn hơn 0.')),
+    final spec = _specFor(category);
+    final totalOrPrice = _parse(price.text);
+    final soLuong = _isLumpSum ? 1.0 : _parse(quantity.text);
+    if (_isLumpSum) {
+      if (totalOrPrice <= 0) {
+        showAppToast(
+          context,
+          'Vui lòng nhập tổng số tiền chi lớn hơn 0.',
+          isError: true,
+        );
+        return;
+      }
+    } else if (soLuong <= 0 || totalOrPrice <= 0) {
+      showAppToast(
+        context,
+        'Vui lòng nhập ${spec.quantityLabel.toLowerCase()} và đơn giá lớn hơn 0.',
+        isError: true,
       );
       return;
     }
@@ -129,8 +273,8 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
       giaiDoan: stage,
       ngay: date,
       soLuong: soLuong,
-      donGia: donGia,
-      donVi: unit,
+      donGia: totalOrPrice,
+      donVi: _isLumpSum ? 'trọn gói' : unit,
       ghiChu: note.text.trim(),
     );
     if (_editing) {
@@ -141,11 +285,9 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
     if (!mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     Navigator.of(context).pop();
-    messenger.showSnackBar(
-      SnackBar(
-        content:
-            Text(_editing ? 'Đã cập nhật khoản chi.' : 'Đã thêm khoản chi.'),
-      ),
+    showMessengerToast(
+      messenger,
+      _editing ? 'Đã cập nhật khoản chi.' : 'Đã thêm khoản chi.',
     );
   }
 
@@ -255,18 +397,17 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
     store.removeExpense(entry.id);
     final messenger = ScaffoldMessenger.of(context);
     Navigator.of(context).pop();
-    messenger.showSnackBar(
-      const SnackBar(content: Text('Đã xóa khoản chi.')),
-    );
+    showMessengerToast(messenger, 'Đã xóa khoản chi.');
   }
 
   @override
   Widget build(BuildContext context) {
     final store = AppScope.of(context);
+    final spec = _specFor(category);
+    final unitOptions = {...spec.units, unit}.toList();
     return Scaffold(
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+        child: Column(
           children: [
             PageHead(
               eyebrow: _editing ? 'Điều chỉnh sổ chi' : 'Ghi nhận sổ chi',
@@ -275,7 +416,10 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
                   ? '${widget.existing!.id.toUpperCase()} · Bản ghi ngày ${formatDate(date)}'
                   : '${store.season.ten} · ${formatDate(date)}',
             ),
-            const SizedBox(height: 10),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
+                children: [
             SurfaceCard(
               padding: const EdgeInsets.all(14),
               child: Column(
@@ -284,7 +428,7 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
                   PickerField(
                     label: 'Khu vườn',
                     value: garden,
-                    options: [gardenName, store.season.khuVuon],
+                    options: {store.garden, store.season.khuVuon, garden}.toList(),
                     onChanged: (value) => setState(() => garden = value),
                   ),
                   const SizedBox(height: 12),
@@ -292,7 +436,7 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
                     label: 'Hạng mục chi phí',
                     value: category,
                     options: expenseCategories,
-                    onChanged: (value) => setState(() => category = value),
+                    onChanged: _onCategoryChanged,
                   ),
                   const SizedBox(height: 12),
                   PickerField(
@@ -316,46 +460,126 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: AppField(
-                          label: 'Số lượng',
-                          controller: quantity,
-                          hint: '0',
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
+                  const FormLabel('Cách nhập chi phí'),
+                  Container(
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(
+                      color: sandTint,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: hairline),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: _ModePill(
+                            label: 'Theo số lượng',
+                            selected: !_isLumpSum,
+                            onTap: () => setState(() => _isLumpSum = false),
                           ),
-                          inputFormatters: [
-                            FilteringTextInputFormatter.allow(
-                              RegExp(r'[0-9.,]'),
-                            ),
-                          ],
-                          onChanged: (_) => setState(() {}),
                         ),
-                      ),
-                      const SizedBox(width: 10),
-                      SizedBox(
-                        width: 108,
-                        child: PickerField(
-                          label: 'Đơn vị',
-                          value: unit,
-                          options: _units,
-                          onChanged: (value) => setState(() => unit = value),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: _ModePill(
+                            label: 'Nhập thẳng tổng tiền',
+                            selected: _isLumpSum,
+                            onTap: () => setState(() => _isLumpSum = true),
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 12),
-                  AppField(
-                    label: 'Đơn giá (đồng / $unit)',
-                    controller: price,
-                    hint: '0',
-                    keyboardType: TextInputType.number,
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                    onChanged: (_) => setState(() {}),
-                  ),
+                  if (!_isLumpSum) ...[
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: AppField(
+                            label: spec.quantityLabel,
+                            controller: quantity,
+                            hint: '0',
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                            inputFormatters: [
+                              FilteringTextInputFormatter.allow(
+                                RegExp(r'[0-9.,]'),
+                              ),
+                            ],
+                            onChanged: (_) => setState(() {}),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        SizedBox(
+                          width: 108,
+                          child: PickerField(
+                            label: 'Đơn vị',
+                            value: unit,
+                            options: unitOptions,
+                            onChanged: (value) => setState(() => unit = value),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final u in unitOptions)
+                          InkWell(
+                            borderRadius: BorderRadius.circular(16),
+                            onTap: () => setState(() => unit = u),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: unit == u ? clayDeep : sandTint,
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(
+                                  color: unit == u ? clayDeep : hairline,
+                                ),
+                              ),
+                              child: Text(
+                                u,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: unit == u
+                                      ? FontWeight.w600
+                                      : FontWeight.w500,
+                                  color: unit == u ? surfaceLift : ink,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    AppField(
+                      label: 'Đơn giá (đồng / $unit)',
+                      controller: price,
+                      hint: '0',
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      onChanged: (_) => setState(() {}),
+                    ),
+                  ] else ...[
+                    AppField(
+                      label: 'Tổng số tiền chi (đồng)',
+                      controller: price,
+                      hint: '0',
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      onChanged: (_) => setState(() {}),
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Phù hợp khi trả trọn gói một đợt hoặc không cần tách đơn giá.',
+                      style: TextStyle(fontSize: 11, color: muted),
+                    ),
+                  ],
                   const SizedBox(height: 12),
                   Container(
                     width: double.infinity,
@@ -386,7 +610,7 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
                   AppField(
                     label: 'Ghi chú',
                     controller: note,
-                    hint: 'Mô tả thêm về khoản chi...',
+                    hint: spec.noteHint,
                     maxLines: 3,
                   ),
                 ],
@@ -416,6 +640,9 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
                 ),
               ),
             ],
+                ],
+              ),
+            ),
           ],
         ),
       ),

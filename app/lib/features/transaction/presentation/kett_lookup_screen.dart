@@ -33,7 +33,7 @@ class _KettLookupScreenState extends State<KettLookupScreen> {
     final result = kettIIDeduction(val);
     setState(() {
       _deduction = result;
-      _errorMsg = result == null ? 'Độ ẩm ngoài phạm vi bảng tra (13.0% – 22.9%)' : null;
+      _errorMsg = result == null ? 'Độ ẩm ngoài phạm vi bảng tra (15.0% – 25.0%)' : null;
     });
   }
 
@@ -155,7 +155,7 @@ class _KettLookupScreenState extends State<KettLookupScreen> {
                 const Text('MA TRẬN TRA CỨU BAREM KETT II ĐẦY ĐỦ',
                     style: TextStyle(color: muted, fontSize: 9, fontWeight: FontWeight.w700, letterSpacing: 1)),
                 const SizedBox(height: 4),
-                const Text('Hàng ngang: độ ẩm nguyên (13% - 22%). Cột dọc: số lẻ từ ,0 đến ,9',
+                const Text('Hàng ngang: độ ẩm nguyên (15% - 25%). Cột dọc: số lẻ từ ,0 đến ,9',
                     style: TextStyle(color: muted, fontSize: 10)),
                 const SizedBox(height: 14),
                 SingleChildScrollView(
@@ -181,8 +181,8 @@ class _KettLookupScreenState extends State<KettLookupScreen> {
                       DataColumn(label: Text(',9')),
                     ],
                     rows: kettIITable.entries.map((entry) {
-                      final isSelectedRow =
-                          entry.key.toString() == doAmController.text.trim().split('.').first;
+                      final isSelectedRow = entry.key.toString() ==
+                          doAmController.text.trim().split(RegExp(r'[.,]')).first;
                       return DataRow(
                         color: WidgetStatePropertyAll(
                           isSelectedRow ? forestLight.withValues(alpha: .2) : Colors.transparent,

@@ -98,8 +98,10 @@ class _SettlementFormState extends State<SettlementForm> {
               _label('Đại lý / Bên mua'),
               TextField(
                 controller: tenDaiLyController,
+                autocorrect: false,
+                smartDashesType: SmartDashesType.disabled,
+                smartQuotesType: SmartQuotesType.disabled,
                 decoration: _inputDecoration('Tên đại lý thu mua'),
-                onChanged: (_) => setState(() {}),
               ),
               const SizedBox(height: 12),
               _label('Khối lượng chốt (kg)'),

@@ -8,6 +8,7 @@ import java.net.URI;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.*;
 public class BangBaremKettController {
   private final BangBaremKettService service;
 
+  @PreAuthorize("hasRole('ADMIN')")
   @PostMapping
   public ResponseEntity<BangBaremKettResponse> create(
       @Valid @RequestBody BangBaremKettRequest request) {
@@ -24,12 +26,14 @@ public class BangBaremKettController {
         .body(response);
   }
 
+  @PreAuthorize("hasRole('ADMIN')")
   @PutMapping("/{id}")
   public BangBaremKettResponse update(
       @PathVariable UUID id, @Valid @RequestBody BangBaremKettRequest request) {
     return service.update(id, request);
   }
 
+  @PreAuthorize("hasRole('ADMIN')")
   @DeleteMapping("/{id}")
   public ResponseEntity<Void> delete(@PathVariable UUID id) {
     service.delete(id);

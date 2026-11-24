@@ -43,7 +43,6 @@ void main() {
     test('defaultFarmSnapshotApi returns SpringFarmSnapshotApi by default', () {
       final api = defaultFarmSnapshotApi();
       expect(api, isA<SpringFarmSnapshotApi>());
-      expect(api, isNot(isA<MockFarmSnapshotApi>()));
     });
 
     test('AppRepository uses SpringFarmSnapshotApi as default snapshotApi', () {

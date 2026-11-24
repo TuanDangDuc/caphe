@@ -1,5 +1,6 @@
 package com.caphe.service;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -21,13 +22,13 @@ public class HttpSmsGatewayService implements SmsGatewayService {
     @Value("${auth.sms.secret-key:}")
     private String secretKey;
 
-    @Value("${auth.sms.template:}")
+    @Value("${auth.sms.template:%s la ma xac minh dang ky Baotrixemay cua ban}")
     private String template;
 
     @Value("${auth.sms.sms-type:2}")
     private String smsType;
 
-    @Value("${auth.sms.brandname:}")
+    @Value("${auth.sms.brandname:Baotrixemay}")
     private String brandname;
 
     @Value("${auth.sms.is-unicode:0}")
@@ -49,19 +50,18 @@ public class HttpSmsGatewayService implements SmsGatewayService {
         if (template != null && !template.isBlank()) {
             content = template.contains("%s") ? String.format(template, otp) : template.replace("{otp}", otp);
         } else {
-            content = otp + " la ma xac minh OTP ung dung Ca Phe cua ban";
+            content = otp + " la ma xac minh dang ky Baotrixemay cua ban";
         }
-        String effectiveBrandname = (brandname != null && !brandname.isBlank()) ? brandname : "CaPhe";
-        Map<String, String> request = Map.of(
-            "ApiKey", apiKey,
-            "SecretKey", secretKey,
-            "Phone", toLocalPhoneNumber(phoneNumber),
-            "Content", content,
-            "SmsType", smsType,
-            "Brandname", effectiveBrandname,
-            "IsUnicode", isUnicode,
-            "Sandbox", sandbox
-        );
+        String effectiveBrandname = (brandname != null && !brandname.isBlank()) ? brandname : "Baotrixemay";
+        Map<String, String> request = new LinkedHashMap<>();
+        request.put("ApiKey", apiKey);
+        request.put("SecretKey", secretKey);
+        request.put("Phone", toLocalPhoneNumber(phoneNumber));
+        request.put("Content", content);
+        request.put("SmsType", smsType);
+        request.put("Brandname", effectiveBrandname);
+        request.put("IsUnicode", isUnicode);
+        request.put("Sandbox", sandbox);
 
         Map<?, ?> response = restClientBuilder.build().post()
             .uri(providerUrl)

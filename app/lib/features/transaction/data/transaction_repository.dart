@@ -17,7 +17,7 @@ bool _isUuid(String id) => _uuidPattern.hasMatch(id);
 
 /// Kho phiếu cân / chốt giá / quyết toán trên máy.
 /// Không seed dữ liệu mẫu. Màn hình đọc từ đây sau khi [load].
-class TransactionRepository {
+class TransactionRepository extends ChangeNotifier {
   TransactionRepository({
     LocalStorageStore? store,
     TransactionRemoteApi? remote,
@@ -46,7 +46,50 @@ class TransactionRepository {
       _seasonSettlements.isEmpty ? null : _seasonSettlements.first;
 
   double totalRealizedRevenue() =>
-      _settlements.fold(0.0, (s, x) => s + x.tongTienBan);
+      _settlements.fold(0.0, (s, x) => s + x.tongTienBan) +
+      totalDirectSaleRevenue();
+
+  double totalDirectSaleRevenue() => _tickets
+      .where((t) => t.loaiXuLy == 'BAN_NGAY')
+      .fold(0.0, (s, t) => s + t.thanhTien);
+
+  bool _matchesSeason(String itemSeasonId, String vuId, bool includeUntagged) {
+    if (vuId.isEmpty) return true;
+    if (itemSeasonId == vuId) return true;
+    return includeUntagged && itemSeasonId.isEmpty;
+  }
+
+  double directSaleRevenueFor(String vuId, {bool includeUntagged = false}) =>
+      _tickets
+          .where(
+            (t) =>
+                t.loaiXuLy == 'BAN_NGAY' &&
+                _matchesSeason(t.muaVuId, vuId, includeUntagged),
+          )
+          .fold(0.0, (s, t) => s + t.thanhTien);
+
+  double settlementRevenueFor(String vuId, {bool includeUntagged = false}) =>
+      _settlements
+          .where((x) => _matchesSeason(x.muaVuId, vuId, includeUntagged))
+          .fold(0.0, (s, x) => s + x.tongTienBan);
+
+  double realizedRevenueFor(String vuId, {bool includeUntagged = false}) =>
+      directSaleRevenueFor(vuId, includeUntagged: includeUntagged) +
+      settlementRevenueFor(vuId, includeUntagged: includeUntagged);
+
+  double soldGreenKgFor(String vuId, {bool includeUntagged = false}) {
+    final directKg = _tickets
+        .where(
+          (t) =>
+              t.loaiXuLy == 'BAN_NGAY' &&
+              _matchesSeason(t.muaVuId, vuId, includeUntagged),
+        )
+        .fold(0.0, (s, t) => s + t.khoiLuongThucNhanKg);
+    final closedKg = _settlements
+        .where((x) => _matchesSeason(x.muaVuId, vuId, includeUntagged))
+        .fold(0.0, (s, x) => s + x.khoiLuongChotKg);
+    return directKg + closedKg;
+  }
 
   double totalGreenBeanKgSold() => _tickets.fold(
         0.0,
@@ -57,12 +100,29 @@ class TransactionRepository {
       _settlements.fold(0.0, (s, x) => s + x.khoiLuongChotKg);
 
   double remainingUnsoldKg() {
-    final left = totalGreenBeanKgSold() - totalClosedKg();
+    final consignedKg = _tickets
+        .where((t) => t.loaiXuLy != 'BAN_NGAY')
+        .fold(0.0, (s, t) => s + t.khoiLuongThucNhanKg);
+    final left = consignedKg - totalClosedKg();
     return left > 0 ? left : 0;
   }
 
   double totalAccruedInterestOnClosures() =>
       _settlements.fold(0.0, (s, x) => s + x.tienLaiPhatSinh);
+
+  Future<void> clearLocal() async {
+    _tickets.clear();
+    _settlements.clear();
+    _seasonSettlements.clear();
+    _deletedTicketIds.clear();
+    _deletedSettlementIds.clear();
+    _deletedSeasonIds.clear();
+    _warehouseKg.clear();
+    try {
+      await _store.remove(storageKey);
+    } catch (_) {}
+    notifyListeners();
+  }
 
   Future<void> load() async {
     _tickets.clear();
@@ -74,7 +134,10 @@ class TransactionRepository {
     _warehouseKg.clear();
     try {
       final raw = await _store.readJsonMap(storageKey);
-      if (raw == null || raw.isEmpty) return;
+      if (raw == null || raw.isEmpty) {
+        notifyListeners();
+        return;
+      }
       _tickets.addAll(_parseTickets(raw['tickets']));
       _settlements.addAll(_parseSettlements(raw['settlements']));
       _seasonSettlements.addAll(_parseSeasonSettlements(raw['seasonSettlements']));
@@ -85,11 +148,13 @@ class TransactionRepository {
     } catch (_) {
       // File/key hỏng: giữ kho trống, lần lưu sau sẽ ghi đè.
     }
+    notifyListeners();
   }
 
   Future<void> addTicket(WeighingTicket ticket) async {
     _tickets.insert(0, ticket);
     await _persist();
+    notifyListeners();
     await syncNow();
   }
 
@@ -101,6 +166,7 @@ class TransactionRepository {
       _tickets.insert(0, ticket);
     }
     await _persist();
+    notifyListeners();
     final remote = _remote;
     if (remote != null && _isUuid(ticket.id)) {
       try {
@@ -120,6 +186,7 @@ class TransactionRepository {
                 saved.tenDaiLy.isEmpty ? ticket.tenDaiLy : saved.tenDaiLy,
           );
           await _persist();
+          notifyListeners();
         }
         return;
       } catch (error) {
@@ -157,6 +224,7 @@ class TransactionRepository {
   }
 
   double ticketRemainingKg(WeighingTicket ticket) {
+    if (ticket.loaiXuLy == 'BAN_NGAY') return 0;
     final left = ticket.khoiLuongThucNhanKg - ticketAllocatedKg(ticket.id);
     return left > 0 ? left : 0;
   }
@@ -197,12 +265,14 @@ class TransactionRepository {
     _settlements.insert(0, settlement);
     _applyWarehouseDelta(settlement, -1);
     await _persist();
+    notifyListeners();
     await syncNow();
   }
 
   Future<void> saveSeasonSettlement(SeasonSettlementSnapshot snapshot) async {
     _seasonSettlements.insert(0, snapshot);
     await _persist();
+    notifyListeners();
     await syncNow();
   }
 
@@ -210,6 +280,7 @@ class TransactionRepository {
     _tickets.removeWhere((t) => t.id == id);
     if (id.isNotEmpty) _deletedTicketIds.add(id);
     await _persist();
+    notifyListeners();
     final remote = _remote;
     if (remote == null || id.isEmpty) return;
     try {
@@ -228,6 +299,7 @@ class TransactionRepository {
     if (removed != null) _applyWarehouseDelta(removed, 1);
     if (id.isNotEmpty) _deletedSettlementIds.add(id);
     await _persist();
+    notifyListeners();
     final remote = _remote;
     if (remote == null || id.isEmpty) return;
     try {
@@ -256,7 +328,22 @@ class TransactionRepository {
       var changed = false;
       for (final ticket in remoteTickets) {
         if (_deletedTicketIds.contains(ticket.id)) continue;
-        if (_tickets.any((t) => t.id == ticket.id)) continue;
+        final existingIndex = _tickets.indexWhere((t) => t.id == ticket.id);
+        if (existingIndex >= 0) {
+          final current = _tickets[existingIndex];
+          final merged = ticket.copyWith(
+            tenDaiLy:
+                ticket.tenDaiLy.isEmpty ? current.tenDaiLy : ticket.tenDaiLy,
+          );
+          if (current.khoiLuongThucNhanKg != merged.khoiLuongThucNhanKg ||
+              current.donGiaGiaoDich != merged.donGiaGiaoDich ||
+              current.thanhTien != merged.thanhTien ||
+              current.loaiXuLy != merged.loaiXuLy) {
+            _tickets[existingIndex] = merged;
+            changed = true;
+          }
+          continue;
+        }
         _tickets.add(ticket);
         changed = true;
       }
@@ -274,7 +361,10 @@ class TransactionRepository {
       }
 
       if (seasons.isEmpty) {
-        if (changed) await _persist();
+        if (changed) {
+          await _persist();
+          notifyListeners();
+        }
         return;
       }
 
@@ -331,7 +421,10 @@ class TransactionRepository {
         }
       }
 
-      if (changed) await _persist();
+      if (changed) {
+        await _persist();
+        notifyListeners();
+      }
     } catch (error) {
       debugPrint('Đồng bộ phiếu thất bại: $error');
     } finally {
@@ -432,6 +525,16 @@ class TransactionRepository {
       final current = _warehouseKg[line.id] ?? 0;
       final next = current + sign * line.kg;
       _warehouseKg[line.id] = next > 0 ? next : 0;
+    }
+    final dealerId = settlement.daiLyId;
+    if (dealerId.isEmpty || !_warehouseKg.containsKey(dealerId)) return;
+    final ticketKg = settlement.nguonHang
+        .where((line) => line.isTicket)
+        .fold<double>(0.0, (sum, line) => sum + line.kg);
+    if (ticketKg > 0) {
+      final current = _warehouseKg[dealerId] ?? 0;
+      final next = current + sign * ticketKg;
+      _warehouseKg[dealerId] = next > 0 ? next : 0;
     }
   }
 

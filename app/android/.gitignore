@@ -6,6 +6,12 @@ gradle-wrapper.jar
 /local.properties
 GeneratedPluginRegistrant.java
 .cxx/
+.kotlin/
+build/
+app/build/
+*.hprof
+.idea/
+*.iml
 
 # Remember to never publicly share your keystore.
 # See https://flutter.dev/to/reference-keystore

@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 
 import '../../../theme/app_theme.dart';
+import '../../../ui/widgets/ui_kit.dart';
 import '../../../utils/formatters.dart';
 import '../data/partner_api_service.dart';
-import '../data/partner_mock_repository.dart';
 import '../models/dealer.dart';
 import 'dealer_form.dart';
 
@@ -20,6 +23,7 @@ class _DealerScreenState extends State<DealerScreen> {
   final PartnerApiService _apiService = PartnerApiService();
 
   List<Dealer> _dealers = [];
+  Map<String, double> _debtByDealer = {};
   bool _isLoading = true;
   String? _errorMessage;
 
@@ -27,6 +31,19 @@ class _DealerScreenState extends State<DealerScreen> {
   void initState() {
     super.initState();
     _loadDealers();
+  }
+
+  String _friendlyError(Object e) {
+    final raw = e.toString().replaceFirst('Exception: ', '').trim();
+    if (e is TimeoutException ||
+        e is http.ClientException ||
+        raw.contains('SocketException') ||
+        raw.contains('Connection refused') ||
+        raw.contains('Failed host lookup') ||
+        raw.contains('Network is unreachable')) {
+      return 'Không kết nối được máy chủ. Vui lòng kiểm tra mạng và thử lại.';
+    }
+    return raw.isEmpty ? 'Có lỗi xảy ra. Vui lòng thử lại.' : raw;
   }
 
   Future<void> _loadDealers() async {
@@ -37,18 +54,29 @@ class _DealerScreenState extends State<DealerScreen> {
 
     try {
       final dealers = await _apiService.getDealers();
+      final Map<String, double> debtMap = {};
+      try {
+        final loans = await _apiService.getLoans(dealers: dealers);
+        for (final loan in loans) {
+          if (!loan.daTatToan) {
+            debtMap[loan.daiLyId] =
+                (debtMap[loan.daiLyId] ?? 0) + loan.duNoConLai;
+          }
+        }
+      } catch (_) {}
 
       if (!mounted) return;
 
       setState(() {
         _dealers = dealers;
+        _debtByDealer = debtMap;
         _isLoading = false;
       });
     } catch (e) {
       if (!mounted) return;
 
       setState(() {
-        _errorMessage = e.toString();
+        _errorMessage = _friendlyError(e);
         _isLoading = false;
       });
     }
@@ -73,26 +101,21 @@ class _DealerScreenState extends State<DealerScreen> {
 
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            initial == null
-                ? 'Thêm đại lý thành công!'
-                : 'Cập nhật đại lý thành công!',
-          ),
-        ),
+      showAppToast(
+        context,
+        initial == null
+            ? 'Thêm đại lý thành công!'
+            : 'Cập nhật đại lý thành công!',
       );
 
       await _loadDealers();
     } catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Không thể lưu đại lý: $e',
-          ),
-        ),
+      showAppToast(
+        context,
+        'Không thể lưu đại lý: ${_friendlyError(e)}',
+        isError: true,
       );
     }
   }
@@ -132,20 +155,16 @@ child: const Text('Xóa'),
 
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Xóa đại lý thành công!'),
-        ),
-      );
+      showAppToast(context, 'Xóa đại lý thành công!');
 
       await _loadDealers();
     } catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Không thể xóa đại lý: $e'),
-        ),
+      showAppToast(
+        context,
+        'Không thể xóa đại lý: ${_friendlyError(e)}',
+        isError: true,
       );
     }
   }
@@ -220,7 +239,7 @@ child: const Text('Xóa'),
             for (final dealer in _dealers) ...[
               _DealerCard(
                 dealer: dealer,
-totalDebt: partnerRepo.getTotalDebt(dealer.id),
+                totalDebt: _debtByDealer[dealer.id] ?? 0,
                 isWide: widget.isWide,
                 onEdit: () => _openForm(initial: dealer),
                 onDelete: () => _deleteDealer(dealer),

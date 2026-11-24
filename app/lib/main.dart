@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 
 import 'data/app_scope.dart';
 import 'data/app_store.dart';
-import 'package:caphe_app/features/auth/auth_screen.dart';
+import 'features/auth/auth_screen.dart';
+import 'features/auth/auth_service.dart';
 import 'features/transaction/data/transaction_repository.dart';
 import 'services/app_repository.dart';
 import 'theme/app_theme.dart';
+import 'ui/screens/app_shell.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -13,20 +15,26 @@ Future<void> main() async {
   final repository = AppRepository();
   final store = await repository.load();
   await transactionRepo.load();
-  runApp(CapheApp(store: store));
+  store.attachTransactions(transactionRepo);
+  var authenticated = false;
+  try {
+    authenticated = await AuthService.isAuthenticated();
+  } catch (_) {}
+  runApp(CapheApp(store: store, initialAuthenticated: authenticated));
 }
 
 class CapheApp extends StatefulWidget {
-  const CapheApp({super.key, this.store});
+  const CapheApp({super.key, this.store, this.initialAuthenticated = false});
 
   final AppStore? store;
+  final bool initialAuthenticated;
 
   @override
   State<CapheApp> createState() => _CapheAppState();
 }
 
 class _CapheAppState extends State<CapheApp> {
-  late final AppStore store = widget.store ?? AppStore.seeded();
+  late final AppStore store = widget.store ?? AppStore.empty();
 
   @override
   void dispose() {
@@ -42,7 +50,9 @@ class _CapheAppState extends State<CapheApp> {
         title: 'Sổ Cà Phê',
         debugShowCheckedModeBanner: false,
         theme: buildAppTheme(),
-        home: const AuthScreen(),
+        home: widget.initialAuthenticated
+            ? const AppShell()
+            : const AuthScreen(),
       ),
     );
   }

@@ -11,6 +11,13 @@ String _group(int value) {
 /// 285120000 -> "285.120.000"
 String formatVnd(num value) => _group(value.round());
 
+/// +2.000 / -2.000 / 0 cho biến động giá theo kiểu chứng khoán.
+String formatSignedVnd(num delta) {
+  final rounded = delta.round();
+  if (rounded == 0) return '0';
+  return '${rounded > 0 ? '+' : '-'}${formatVnd(rounded.abs())}';
+}
+
 /// Same as [formatVnd] with the đồng suffix.
 String formatDong(num value) => '${formatVnd(value)} đ';
 

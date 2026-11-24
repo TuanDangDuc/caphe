@@ -30,14 +30,16 @@ class ProductionScreen extends StatelessWidget {
 
     return Scaffold(
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+        child: Column(
           children: [
             PageHead(
               title: 'Theo dõi sinh trưởng vườn',
               subtitle: '${season.ten} · ${season.khuVuon}',
             ),
-            const SizedBox(height: 10),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
+                children: [
             SurfaceCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -189,8 +191,10 @@ class ProductionScreen extends StatelessWidget {
                       share: total == 0 ? 0 : entry.value / total,
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
-                          builder: (_) =>
-                              const ExpenseLedgerScreen(showBack: true),
+                          builder: (_) => ExpenseLedgerScreen(
+                            showBack: true,
+                            initialCategory: entry.key,
+                          ),
                         ),
                       ),
                     ),
@@ -249,6 +253,9 @@ class ProductionScreen extends StatelessWidget {
               _SeasonCard(season: item),
               const SizedBox(height: 8),
             ],
+                ],
+              ),
+            ),
           ],
         ),
       ),

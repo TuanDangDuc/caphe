@@ -31,3 +31,15 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### OS & Temp ###
+.DS_Store
+Thumbs.db
+*.log
+
+### Local environment overrides ###
+.env
+.env.local
+.env.*.local
+src/main/resources/application-local.yml
+src/main/resources/application-local.properties

@@ -132,7 +132,8 @@ class GardenScreen extends StatelessWidget {
                                 : i == index
                                     ? _StageState.current
                                     : _StageState.upcoming,
-                            onTap: () => _openLedger(context),
+                            onTap: () =>
+                                _openLedger(context, stage: growthStages[i]),
                           ),
                       ],
                     ),
@@ -153,10 +154,13 @@ class GardenScreen extends StatelessWidget {
     );
   }
 
-  void _openLedger(BuildContext context) {
+  void _openLedger(BuildContext context, {String? stage}) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => const ExpenseLedgerScreen(showBack: true),
+        builder: (_) => ExpenseLedgerScreen(
+          showBack: true,
+          initialStage: stage,
+        ),
       ),
     );
   }
@@ -197,7 +201,7 @@ class GardenScreen extends StatelessWidget {
                 style: const TextStyle(fontSize: 13, color: ink),
               ),
               subtitle: Text(
-                '${formatDecimal(season.dienTichHa, decimals: 1)} ha · Cư M\'gar, Đắk Lắk',
+                '${formatDecimal(season.dienTichHa, decimals: 1)} ha · ${season.ten}',
                 style: const TextStyle(fontSize: 10, color: muted),
               ),
               trailing: const Icon(Icons.check_rounded, size: 18, color: clay),

@@ -21,14 +21,22 @@ class AdvanceLoan {
   final double duNoConLai;
   final bool daTatToan;
 
-  /// Số tháng từ ngày vay đến hôm nay
-  int get thangDaVay {
+  int get _daysElapsed {
     final now = DateTime.now();
-    return (now.year - ngayUng.year) * 12 + (now.month - ngayUng.month);
+    final start = DateTime(ngayUng.year, ngayUng.month, ngayUng.day);
+    final end = DateTime(now.year, now.month, now.day);
+    final diff = end.difference(start).inDays;
+    return diff > 0 ? diff : 0;
   }
 
-  /// Lãi lũy kế đến hôm nay (đơn giản)
-  double get laiLuyKe => duNoConLai * (laiSuatThoaThuan / 100) * thangDaVay;
+  /// Số tháng từ ngày vay đến hôm nay (30 ngày / tháng)
+  int get thangDaVay => (_daysElapsed / 30).floor();
+
+  /// Lãi lũy kế đến hôm nay (đồng nhất với PricingSimulationService: số ngày / 30)
+  double get laiLuyKe =>
+      _daysElapsed <= 0 || duNoConLai <= 0 || laiSuatThoaThuan <= 0
+          ? 0.0
+          : duNoConLai * (laiSuatThoaThuan / 100.0) * (_daysElapsed / 30.0);
 
   /// Tổng phải trả
   double get tongPhaiTra => duNoConLai + laiLuyKe;

@@ -68,9 +68,6 @@ public class MultiTenancyDataIsolationE2ETest {
     private BangQuyetToanVuRepository bangQuyetToanVuRepository;
 
     @Autowired
-    private FarmSnapshotRepository farmSnapshotRepository;
-
-    @Autowired
     private JwtService jwtService;
 
     private final ObjectMapper objectMapper = createObjectMapper();
@@ -114,7 +111,6 @@ public class MultiTenancyDataIsolationE2ETest {
                 .build();
 
         // Clean child tables first
-        farmSnapshotRepository.deleteAll();
         bangQuyetToanVuRepository.deleteAll();
         phieuChotGiaRepository.deleteAll();
         phieuCanTruDotapRepository.deleteAll();
@@ -180,12 +176,6 @@ public class MultiTenancyDataIsolationE2ETest {
                 .totalProductionCost(BigDecimal.valueOf(80000000))
                 .totalSeasonValue(BigDecimal.valueOf(250000000))
                 .realizedNetProfit(BigDecimal.valueOf(170000000))
-                .build());
-
-        farmSnapshotRepository.save(FarmSnapshot.builder()
-                .farmId(tenant1.getId().toString())
-                .snapshotData("{\"tenant\":\"tenant1_secret_data\"}")
-                .updatedAt(Instant.now())
                 .build());
     }
 

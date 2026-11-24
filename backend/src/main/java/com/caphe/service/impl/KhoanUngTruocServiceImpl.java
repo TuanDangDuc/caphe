@@ -32,8 +32,8 @@ public class KhoanUngTruocServiceImpl implements KhoanUngTruocService {
             .soTienGoc(request.soTienGoc())
             .laiSuatThoaThuan(request.laiSuatThoaThuan())
             .ngayUng(request.ngayUng())
-            .duNoConLai(request.duNoConLai())
-            .daTatToan(request.daTatToan())
+            .duNoConLai(request.duNoConLai() != null ? request.duNoConLai() : request.soTienGoc())
+            .daTatToan(Boolean.TRUE.equals(request.daTatToan()))
             .daiLy(daiLy)
             .build();
     return toResponse(repository.save(entity));

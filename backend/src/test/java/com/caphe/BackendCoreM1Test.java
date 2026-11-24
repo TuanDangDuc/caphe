@@ -1,13 +1,10 @@
 package com.caphe;
 
 import com.caphe.config.NongHoUserDetails;
-import com.caphe.dto.AuthResponse;
-import com.caphe.dto.LoginRequest;
 import com.caphe.dto.PhieuCanTruDotapRequest;
 import com.caphe.dto.PhieuCanTruDotapResponse;
 import com.caphe.dto.PhieuChotGiaRequest;
 import com.caphe.dto.PhieuChotGiaResponse;
-import com.caphe.dto.RegisterRequest;
 import com.caphe.entity.KhoanUngTruoc;
 import com.caphe.entity.MuaVu;
 import com.caphe.entity.NongHo;
@@ -74,9 +71,6 @@ public class BackendCoreM1Test {
 
     @Autowired
     private CorsConfigurationSource corsConfigurationSource;
-
-    @Autowired
-    private OtpAuthService otpAuthService;
 
     private NongHo testFarmer;
     private MuaVu testMuaVu;
@@ -350,39 +344,5 @@ public class BackendCoreM1Test {
         CorsConfiguration customResolved = customSource.getCorsConfiguration(request);
         assertThat(customResolved).isNotNull();
         assertThat(customResolved.getAllowedOriginPatterns()).containsExactly("https://caphe.example.vn", "http://localhost:3000");
-    }
-
-    @Test
-    @DisplayName("Password auth: register hashes password, rejects duplicates, and verifies login")
-    void testRegisterAndPasswordLogin() {
-        RegisterRequest registerReq = new RegisterRequest(
-                "Nguyễn Văn Cà Phê",
-                "0977889900",
-                "secret123",
-                "Đắk Lắk"
-        );
-        AuthResponse registered = otpAuthService.register(registerReq);
-        assertThat(registered.accessToken()).isNotBlank();
-        assertThat(registered.nongHoId()).isNotNull();
-
-        NongHo saved = nongHoRepository.findById(registered.nongHoId()).orElseThrow();
-        assertThat(saved.getHoTen()).isEqualTo("Nguyễn Văn Cà Phê");
-        assertThat(saved.getSoDienThoai()).isEqualTo("+84977889900");
-        assertThat(saved.getMatKhau()).isNotBlank().isNotEqualTo("secret123");
-
-        AuthException dupEx = assertThrows(AuthException.class, () -> otpAuthService.register(registerReq));
-        assertThat(dupEx.getStatus()).isEqualTo(HttpStatus.CONFLICT);
-
-        AuthResponse loggedIn = otpAuthService.loginWithPassword(
-                new LoginRequest("0977889900", "secret123")
-        );
-        assertThat(loggedIn.accessToken()).isNotBlank();
-        assertThat(loggedIn.nongHoId()).isEqualTo(registered.nongHoId());
-
-        AuthException wrongPassEx = assertThrows(
-                AuthException.class,
-                () -> otpAuthService.loginWithPassword(new LoginRequest("0977889900", "wrongpass"))
-        );
-        assertThat(wrongPassEx.getStatus()).isEqualTo(HttpStatus.UNAUTHORIZED);
     }
 }

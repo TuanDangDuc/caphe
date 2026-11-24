@@ -1,7 +1,10 @@
 # Flutter-related
 **/Flutter/ephemeral/
 **/Pods/
+Podfile.lock
+Flutter/GeneratedPluginRegistrant.swift
 
 # Xcode-related
 **/dgph
 **/xcuserdata/
+**/*.xcworkspace/xcshareddata/swiftpm/

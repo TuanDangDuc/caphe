@@ -1,3 +1,4 @@
+import 'package:caphe_app/data/app_store.dart';
 import 'package:caphe_app/features/transaction/data/transaction_api.dart';
 import 'package:caphe_app/features/transaction/data/transaction_repository.dart';
 import 'package:caphe_app/features/transaction/models/closure_source.dart';
@@ -456,6 +457,155 @@ void main() {
 
       await repo.saveSeasonSettlement(season());
       expect(remote.seasonSettlements.map((s) => s.id), contains('remote-qt-0'));
+    });
+  });
+
+  group('BAN_NGAY direct sale vs KY_GUI consignment with AppStore', () {
+    test('BAN_NGAY increments AppStore revenue immediately while KY_GUI waits for settlement', () async {
+      final repo = TransactionRepository(store: MemoryLocalStore());
+      final store = AppStore.empty();
+      store.attachTransactions(repo);
+      store.addExpense(
+        KhoanChi(
+          id: 'kc-1',
+          vuId: store.seasonId,
+          khuVuon: store.garden,
+          loai: 'Phân bón',
+          giaiDoan: 'Bón phân lần 1',
+          ngay: DateTime(2026, 5, 1),
+          soLuong: 100,
+          donGia: 150000,
+        ),
+      );
+      store.hasPendingSync = false;
+
+      var notifyCount = 0;
+      store.addListener(() => notifyCount++);
+
+      final directTicket = WeighingTicket(
+        id: 'pc-direct-1',
+        muaVuId: store.seasonId,
+        daiLyId: 'dl-1',
+        tenDaiLy: 'Đại lý An Bình',
+        tongSoCanKg: 1020,
+        doAmDoDuoc: 15,
+        khoiLuongTinhKg: 1000,
+        khoiLuongThucNhanKg: 1000,
+        donGiaGiaoDich: 75000,
+        thanhTien: 75000000,
+        loaiXuLy: 'BAN_NGAY',
+        ngayCan: DateTime(2026, 11, 20),
+      );
+
+      await repo.addTicket(directTicket);
+
+      expect(notifyCount, 1);
+      expect(store.hasPendingSync, isFalse);
+      expect(repo.ticketRemainingKg(directTicket), 0);
+      expect(repo.remainingUnsoldKg(), 0);
+      expect(repo.totalDirectSaleRevenue(), 75000000);
+      expect(store.revenue(), 75000000);
+      expect(store.profit(), 75000000 - 15000000);
+      expect(store.avgSellingPrice(), 75000);
+
+      // Ký gửi ticket does not add revenue until settled via PriceSettlement.
+      final consignTicket = WeighingTicket(
+        id: 'pc-consign-1',
+        muaVuId: store.seasonId,
+        daiLyId: 'dl-1',
+        tenDaiLy: 'Đại lý An Bình',
+        tongSoCanKg: 510,
+        doAmDoDuoc: 15,
+        khoiLuongTinhKg: 500,
+        khoiLuongThucNhanKg: 500,
+        donGiaGiaoDich: 70000,
+        thanhTien: 35000000,
+        loaiXuLy: 'KY_GUI',
+        ngayCan: DateTime(2026, 11, 21),
+      );
+
+      await repo.addTicket(consignTicket);
+      expect(repo.ticketRemainingKg(consignTicket), 500);
+      expect(repo.remainingUnsoldKg(), 500);
+      expect(store.revenue(), 75000000);
+
+      await repo.addSettlement(
+        PriceSettlement(
+          id: 'cg-1',
+          daiLyId: 'dl-1',
+          muaVuId: store.seasonId,
+          tenDaiLy: 'Đại lý An Bình',
+          khoiLuongChotKg: 500,
+          donGiaDaiLyChot: 76000,
+          tongTienBan: 38000000,
+          tienThucLinh: 38000000,
+          ngayChot: DateTime(2026, 11, 22),
+          nguonPhieuCanIds: const ['pc-consign-1'],
+          nguonHang: const [
+            ClosureSourceLine(
+              loai: ClosureSourceLine.phieuCan,
+              id: 'pc-consign-1',
+              ten: 'Đại lý An Bình',
+              kg: 500,
+            ),
+          ],
+        ),
+      );
+
+      expect(repo.ticketRemainingKg(consignTicket), 0);
+      expect(repo.remainingUnsoldKg(), 0);
+      expect(store.revenue(), 75000000 + 38000000);
+    });
+
+    test('syncs unified dealer warehouse stock when closing a KY_GUI ticket and restores on delete', () async {
+      final repo = TransactionRepository(store: MemoryLocalStore());
+      final consignTicket = WeighingTicket(
+        id: 'pc-sync-1',
+        muaVuId: 'mv-1',
+        daiLyId: 'dl-sync',
+        tenDaiLy: 'Đại lý Thống Nhất',
+        tongSoCanKg: 1000,
+        doAmDoDuoc: 15,
+        khoiLuongTinhKg: 1000,
+        khoiLuongThucNhanKg: 1000,
+        loaiXuLy: 'KY_GUI',
+        donGiaGiaoDich: 0,
+        thanhTien: 0,
+        ngayCan: DateTime(2026, 11, 20),
+      );
+      await repo.addTicket(consignTicket);
+      // Backend already reflects that 1,000 kg inside tongTonKhoNguyenKg:
+      repo.rememberWarehouseStock('dl-sync', 1000);
+
+      await repo.addSettlement(
+        PriceSettlement(
+          id: 'cg-sync-1',
+          daiLyId: 'dl-sync',
+          muaVuId: 'mv-1',
+          tenDaiLy: 'Đại lý Thống Nhất',
+          khoiLuongChotKg: 600,
+          donGiaDaiLyChot: 80000,
+          tongTienBan: 48000000,
+          tienThucLinh: 48000000,
+          ngayChot: DateTime(2026, 11, 22),
+          nguonPhieuCanIds: const ['pc-sync-1'],
+          nguonHang: const [
+            ClosureSourceLine(
+              loai: ClosureSourceLine.phieuCan,
+              id: 'pc-sync-1',
+              ten: 'Đại lý Thống Nhất',
+              kg: 600,
+            ),
+          ],
+        ),
+      );
+
+      expect(repo.ticketRemainingKg(consignTicket), 400);
+      expect(repo.warehouseRemainingKg('dl-sync'), 400);
+
+      await repo.deleteSettlement('cg-sync-1');
+      expect(repo.ticketRemainingKg(consignTicket), 1000);
+      expect(repo.warehouseRemainingKg('dl-sync'), 1000);
     });
   });
 }

@@ -41,14 +41,20 @@ class _SettlementTableScreenState extends State<SettlementTableScreen> {
     if (store.seasons.isEmpty) {
       return Scaffold(
         body: SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
-            children: const [
-              PageHead(title: 'Bảng quyết toán mùa'),
-              SizedBox(height: 10),
-              SurfaceCard(
-                child: EmptyNote(
-                  text: 'Chưa có mùa vụ nào để quyết toán. Hãy tạo vụ mới trước.',
+          child: Column(
+            children: [
+              const PageHead(title: 'Bảng quyết toán mùa'),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
+                  children: const [
+                    SurfaceCard(
+                      child: EmptyNote(
+                        text:
+                            'Chưa có mùa vụ nào để quyết toán. Hãy tạo vụ mới trước.',
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -65,39 +71,45 @@ class _SettlementTableScreenState extends State<SettlementTableScreen> {
 
     return Scaffold(
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+        child: Column(
           children: [
             const PageHead(
               title: 'Bảng quyết toán mùa',
               subtitle: 'Tổng hợp từ sổ chi phí và các đợt thu hoạch đã ghi',
             ),
-            const SizedBox(height: 10),
-            _SeasonChips(
-              seasons: store.seasons,
-              selectedId: selected.id,
-              onSelect: (id) => setState(() => selectedId = id),
-            ),
-            const SizedBox(height: 12),
-            _SeasonSummary(store: store, season: selected),
-            const SizedBox(height: 12),
-            _SettlementTable(store: store, season: selected, older: older),
-            const SizedBox(height: 14),
-            const SectionHeader(title: 'Chi theo giai đoạn'),
-            _StageTable(store: store, season: selected),
-            const SizedBox(height: 14),
-            const SectionHeader(title: 'Quyết toán các năm'),
-            _YearTable(
-              store: store,
-              selectedId: selected.id,
-              onSelect: (id) => setState(() => selectedId = id),
-            ),
-            const SizedBox(height: 12),
-            const InlineNote(
-              text:
-                  'Số liệu lấy trực tiếp từ các khoản chi và đợt thu hoạch đã ghi trong vụ. '
-                  'Vụ đang mở có thể còn thay đổi cho tới khi khép vụ.',
-              icon: Icons.functions_rounded,
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
+                children: [
+                  _SeasonChips(
+                    seasons: store.seasons,
+                    selectedId: selected.id,
+                    onSelect: (id) => setState(() => selectedId = id),
+                  ),
+                  const SizedBox(height: 12),
+                  _SeasonSummary(store: store, season: selected),
+                  const SizedBox(height: 12),
+                  _SettlementTable(
+                      store: store, season: selected, older: older),
+                  const SizedBox(height: 14),
+                  const SectionHeader(title: 'Chi theo giai đoạn'),
+                  _StageTable(store: store, season: selected),
+                  const SizedBox(height: 14),
+                  const SectionHeader(title: 'Quyết toán các năm'),
+                  _YearTable(
+                    store: store,
+                    selectedId: selected.id,
+                    onSelect: (id) => setState(() => selectedId = id),
+                  ),
+                  const SizedBox(height: 12),
+                  const InlineNote(
+                    text:
+                        'Số liệu lấy trực tiếp từ các khoản chi và đợt thu hoạch đã ghi trong vụ. '
+                        'Vụ đang mở có thể còn thay đổi cho tới khi khép vụ.',
+                    icon: Icons.functions_rounded,
+                  ),
+                ],
+              ),
             ),
           ],
         ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../theme/app_theme.dart';
+import '../../../ui/widgets/ui_kit.dart';
 import '../../../utils/formatters.dart';
 import '../data/partner_api_service.dart';
 import '../models/advance_loan.dart';
@@ -94,12 +95,10 @@ class _AdvanceScreenState extends State<AdvanceScreen> {
     if (isLoading) return;
 
     if (dealers.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Vui lòng thêm đại lý trước khi tạo khoản ứng.',
-          ),
-        ),
+      showAppToast(
+        context,
+        'Vui lòng thêm đại lý trước khi tạo khoản ứng.',
+        isError: true,
       );
       return;
     }
@@ -123,22 +122,16 @@ class _AdvanceScreenState extends State<AdvanceScreen> {
 
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Tạo khoản ứng thành công.'),
-        ),
-      );
+      showAppToast(context, 'Tạo khoản ứng thành công.');
 
       await _loadData();
     } catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-content: Text(
-            'Không thể tạo khoản ứng: ${e.toString().replaceFirst('Exception: ', '')}',
-          ),
-        ),
+      showAppToast(
+        context,
+        'Không thể tạo khoản ứng: ${e.toString().replaceFirst('Exception: ', '')}',
+        isError: true,
       );
     }
   }
@@ -179,22 +172,16 @@ content: Text(
 
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Đã xóa khoản ứng.'),
-        ),
-      );
+      showAppToast(context, 'Đã xóa khoản ứng.');
 
       await _loadData();
     } catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Không thể xóa khoản ứng: ${e.toString().replaceFirst('Exception: ', '')}',
-          ),
-        ),
+      showAppToast(
+        context,
+        'Không thể xóa khoản ứng: ${e.toString().replaceFirst('Exception: ', '')}',
+        isError: true,
       );
     }
   }

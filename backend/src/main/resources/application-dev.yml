@@ -1,4 +1,8 @@
 spring:
+  config:
+    import:
+      - optional:file:.env[.properties]
+      - optional:classpath:application-local.yml
   datasource:
     url: ${DB_URL:jdbc:postgresql://103.47.225.125:9093/cf_db?options=-c%20TimeZone=UTC}
     username: ${DB_USERNAME:postgres}
@@ -51,9 +55,9 @@ auth:
     provider-url: ${SMS_PROVIDER_URL:http://rest.esms.vn/MainService.svc/json/SendMultipleMessage_V4_post_json/}
     api-key: ${SMS_PROVIDER_API_KEY:044C647C5502C55FF247560570E720}
     secret-key: ${SMS_PROVIDER_SECRET_KEY:73D0E8B5A0F0B79AB38326BD0B86B9}
-    template: "${SMS_PROVIDER_TEMPLATE:%s la ma xac minh dang ky cua ban}"
+    template: "${SMS_PROVIDER_TEMPLATE:%s la ma xac minh dang ky Baotrixemay cua ban}"
     sms-type: ${SMS_TYPE:2}
-    brandname: ${SMS_BRANDNAME:CaPhe}
+    brandname: ${SMS_BRANDNAME:Baotrixemay}
     is-unicode: ${SMS_IS_UNICODE:0}
     sandbox: ${SMS_SANDBOX:0}
 

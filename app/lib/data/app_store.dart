@@ -1,7 +1,11 @@
 import 'package:flutter/foundation.dart';
 
-const gardenName = 'Vườn Minh Hòa';
-const farmerName = 'Hà Hoa';
+import '../features/transaction/data/transaction_repository.dart';
+
+const gardenName = 'Khu vườn của tôi';
+const farmerName = 'Chủ nông hộ';
+const seededGardenName = 'Vườn Minh Hòa';
+const seededFarmerName = 'Hà Hoa';
 
 final List<String> expenseCategories = <String>[
   'Phân bón',
@@ -56,14 +60,20 @@ class VuMua {
   bool get dangThuHoach => trangThai == 'Đang thu hoạch';
   bool get daKhep => trangThai == 'Đã khép';
 
-  VuMua copyWith({String? trangThai, double? mucTieuTuoiKg}) => VuMua(
+  VuMua copyWith({
+    String? khuVuon,
+    String? trangThai,
+    double? dienTichHa,
+    double? mucTieuTuoiKg,
+  }) =>
+      VuMua(
         id: id,
         ten: ten,
         nam: nam,
         batDau: batDau,
         ketThuc: ketThuc,
-        khuVuon: khuVuon,
-        dienTichHa: dienTichHa,
+        khuVuon: khuVuon ?? this.khuVuon,
+        dienTichHa: dienTichHa ?? this.dienTichHa,
         trangThai: trangThai ?? this.trangThai,
         mucTieuTuoiKg: mucTieuTuoiKg ?? this.mucTieuTuoiKg,
       );
@@ -288,33 +298,40 @@ class BangGia {
 
 class AppStore extends ChangeNotifier {
   AppStore._({
-    required List<VuMua> seasons,
-    required List<KhoanChi> expenses,
-    required List<DotThuHoach> harvests,
-    required List<BangGia> prices,
+    required this.seasons,
+    required this.expenses,
+    required this.harvests,
+    required this.prices,
     required String seasonId,
     String? farmerNameInit,
     String? gardenNameInit,
-  })  : seasons = seasons,
-        expenses = expenses,
-        harvests = harvests,
-        prices = prices,
-        _seasonId = seasonId,
+  })  : _seasonId = seasonId,
         _farmerName = farmerNameInit ?? farmerName,
         _gardenName = gardenNameInit ?? gardenName;
 
   /// Sổ trống cho lần chạy đầu: chỉ có mùa hiện tại, mọi số liệu bằng 0.
   /// Dữ liệu sẽ được đồng bộ từ máy chủ nếu máy chủ đã có sẵn.
-  factory AppStore.empty() {
+  factory AppStore.empty({
+    String? farmerNameInit,
+    String? gardenNameInit,
+  }) {
     final now = DateTime.now();
     final year = now.month >= 8 ? now.year : now.year - 1;
+    final cleanFarmer =
+        (farmerNameInit != null && farmerNameInit.trim().isNotEmpty)
+            ? farmerNameInit.trim()
+            : farmerName;
+    final cleanGarden =
+        (gardenNameInit != null && gardenNameInit.trim().isNotEmpty)
+            ? gardenNameInit.trim()
+            : gardenName;
     final season = VuMua(
       id: 'mv-$year',
       ten: 'Vụ $year–${year + 1}',
       nam: year,
       batDau: DateTime(year, 7, 25),
       ketThuc: DateTime(year + 1, 7, 24),
-      khuVuon: gardenName,
+      khuVuon: cleanGarden,
       dienTichHa: 1,
       trangThai: 'Đang canh tác',
       mucTieuTuoiKg: 0,
@@ -325,6 +342,8 @@ class AppStore extends ChangeNotifier {
       harvests: <DotThuHoach>[],
       prices: <BangGia>[],
       seasonId: season.id,
+      farmerNameInit: cleanFarmer,
+      gardenNameInit: cleanGarden,
     );
   }
 
@@ -336,7 +355,7 @@ class AppStore extends ChangeNotifier {
         nam: 2025,
         batDau: DateTime(2025, 7, 25),
         ketThuc: DateTime(2026, 7, 24),
-        khuVuon: gardenName,
+        khuVuon: seededGardenName,
         dienTichHa: 2.5,
         trangThai: 'Đang thu hoạch',
       ),
@@ -346,7 +365,7 @@ class AppStore extends ChangeNotifier {
         nam: 2024,
         batDau: DateTime(2024, 7, 25),
         ketThuc: DateTime(2025, 7, 24),
-        khuVuon: gardenName,
+        khuVuon: seededGardenName,
         dienTichHa: 2.5,
         trangThai: 'Đã khép',
         mucTieuTuoiKg: 13000,
@@ -357,7 +376,7 @@ class AppStore extends ChangeNotifier {
         nam: 2023,
         batDau: DateTime(2023, 7, 25),
         ketThuc: DateTime(2024, 7, 24),
-        khuVuon: gardenName,
+        khuVuon: seededGardenName,
         dienTichHa: 2.2,
         trangThai: 'Đã khép',
         mucTieuTuoiKg: 11200,
@@ -368,7 +387,7 @@ class AppStore extends ChangeNotifier {
       KhoanChi(
         id: 'cp-01',
         vuId: 'mv-2526',
-        khuVuon: gardenName,
+        khuVuon: seededGardenName,
         loai: 'Phân bón',
         giaiDoan: 'Nuôi trái già',
         ngay: DateTime(2025, 10, 18),
@@ -379,7 +398,7 @@ class AppStore extends ChangeNotifier {
       KhoanChi(
         id: 'cp-02',
         vuId: 'mv-2526',
-        khuVuon: gardenName,
+        khuVuon: seededGardenName,
         loai: 'Phân bón',
         giaiDoan: 'Ra bông',
         ngay: DateTime(2025, 6, 2),
@@ -390,7 +409,7 @@ class AppStore extends ChangeNotifier {
       KhoanChi(
         id: 'cp-03',
         vuId: 'mv-2526',
-        khuVuon: gardenName,
+        khuVuon: seededGardenName,
         loai: 'Phun thuốc',
         giaiDoan: 'Nuôi trái già',
         ngay: DateTime(2025, 9, 5),
@@ -402,7 +421,7 @@ class AppStore extends ChangeNotifier {
       KhoanChi(
         id: 'cp-04',
         vuId: 'mv-2526',
-        khuVuon: gardenName,
+        khuVuon: seededGardenName,
         loai: 'Phun thuốc',
         giaiDoan: 'Ra bông',
         ngay: DateTime(2025, 6, 21),
@@ -414,7 +433,7 @@ class AppStore extends ChangeNotifier {
       KhoanChi(
         id: 'cp-05',
         vuId: 'mv-2526',
-        khuVuon: gardenName,
+        khuVuon: seededGardenName,
         loai: 'Tưới nước',
         giaiDoan: 'Ra bông',
         ngay: DateTime(2025, 5, 12),
@@ -426,7 +445,7 @@ class AppStore extends ChangeNotifier {
       KhoanChi(
         id: 'cp-06',
         vuId: 'mv-2526',
-        khuVuon: gardenName,
+        khuVuon: seededGardenName,
         loai: 'Nhân công',
         giaiDoan: 'Thu hoạch',
         ngay: DateTime(2025, 11, 12),
@@ -438,7 +457,7 @@ class AppStore extends ChangeNotifier {
       KhoanChi(
         id: 'cp-07',
         vuId: 'mv-2526',
-        khuVuon: gardenName,
+        khuVuon: seededGardenName,
         loai: 'Nhân công',
         giaiDoan: 'Tỉa cành',
         ngay: DateTime(2025, 8, 14),
@@ -450,7 +469,7 @@ class AppStore extends ChangeNotifier {
       KhoanChi(
         id: 'cp-08',
         vuId: 'mv-2526',
-        khuVuon: gardenName,
+        khuVuon: seededGardenName,
         loai: 'Thuê đất',
         giaiDoan: 'Tưới nước',
         ngay: DateTime(2025, 7, 30),
@@ -462,7 +481,7 @@ class AppStore extends ChangeNotifier {
       KhoanChi(
         id: 'cp-09',
         vuId: 'mv-2526',
-        khuVuon: gardenName,
+        khuVuon: seededGardenName,
         loai: 'Đóng gói',
         giaiDoan: 'Thu hoạch',
         ngay: DateTime(2025, 11, 20),
@@ -474,7 +493,7 @@ class AppStore extends ChangeNotifier {
       KhoanChi(
         id: 'cp-10',
         vuId: 'mv-2526',
-        khuVuon: gardenName,
+        khuVuon: seededGardenName,
         loai: 'Vận chuyển',
         giaiDoan: 'Thu hoạch',
         ngay: DateTime(2025, 11, 22),
@@ -486,7 +505,7 @@ class AppStore extends ChangeNotifier {
       KhoanChi(
         id: 'cp-11',
         vuId: 'mv-2526',
-        khuVuon: gardenName,
+        khuVuon: seededGardenName,
         loai: 'Sửa chữa',
         giaiDoan: 'Tỉa cành',
         ngay: DateTime(2025, 7, 8),
@@ -498,7 +517,7 @@ class AppStore extends ChangeNotifier {
       KhoanChi(
         id: 'cp-12',
         vuId: 'mv-2526',
-        khuVuon: gardenName,
+        khuVuon: seededGardenName,
         loai: 'Vật tư khác',
         giaiDoan: 'Tưới nước',
         ngay: DateTime(2025, 8, 2),
@@ -510,7 +529,7 @@ class AppStore extends ChangeNotifier {
       KhoanChi(
         id: 'cp-20',
         vuId: 'mv-2425',
-        khuVuon: gardenName,
+        khuVuon: seededGardenName,
         loai: 'Phân bón',
         giaiDoan: 'Nuôi trái già',
         ngay: DateTime(2024, 10, 10),
@@ -522,7 +541,7 @@ class AppStore extends ChangeNotifier {
       KhoanChi(
         id: 'cp-21',
         vuId: 'mv-2425',
-        khuVuon: gardenName,
+        khuVuon: seededGardenName,
         loai: 'Nhân công',
         giaiDoan: 'Thu hoạch',
         ngay: DateTime(2024, 11, 15),
@@ -534,7 +553,7 @@ class AppStore extends ChangeNotifier {
       KhoanChi(
         id: 'cp-22',
         vuId: 'mv-2425',
-        khuVuon: gardenName,
+        khuVuon: seededGardenName,
         loai: 'Thuê đất',
         giaiDoan: 'Tưới nước',
         ngay: DateTime(2024, 7, 28),
@@ -546,7 +565,7 @@ class AppStore extends ChangeNotifier {
       KhoanChi(
         id: 'cp-23',
         vuId: 'mv-2425',
-        khuVuon: gardenName,
+        khuVuon: seededGardenName,
         loai: 'Vật tư khác',
         giaiDoan: 'Tỉa cành',
         ngay: DateTime(2025, 3, 6),
@@ -558,7 +577,7 @@ class AppStore extends ChangeNotifier {
       KhoanChi(
         id: 'cp-30',
         vuId: 'mv-2324',
-        khuVuon: gardenName,
+        khuVuon: seededGardenName,
         loai: 'Phân bón',
         giaiDoan: 'Nuôi trái già',
         ngay: DateTime(2023, 10, 4),
@@ -570,7 +589,7 @@ class AppStore extends ChangeNotifier {
       KhoanChi(
         id: 'cp-31',
         vuId: 'mv-2324',
-        khuVuon: gardenName,
+        khuVuon: seededGardenName,
         loai: 'Nhân công',
         giaiDoan: 'Thu hoạch',
         ngay: DateTime(2023, 11, 9),
@@ -582,7 +601,7 @@ class AppStore extends ChangeNotifier {
       KhoanChi(
         id: 'cp-32',
         vuId: 'mv-2324',
-        khuVuon: gardenName,
+        khuVuon: seededGardenName,
         loai: 'Thuê đất',
         giaiDoan: 'Tưới nước',
         ngay: DateTime(2023, 7, 26),
@@ -594,7 +613,7 @@ class AppStore extends ChangeNotifier {
       KhoanChi(
         id: 'cp-33',
         vuId: 'mv-2324',
-        khuVuon: gardenName,
+        khuVuon: seededGardenName,
         loai: 'Vận chuyển',
         giaiDoan: 'Thu hoạch',
         ngay: DateTime(2023, 12, 1),
@@ -609,7 +628,7 @@ class AppStore extends ChangeNotifier {
       DotThuHoach(
         id: 'th-01',
         vuId: 'mv-2526',
-        khuVuon: gardenName,
+        khuVuon: seededGardenName,
         ngay: DateTime(2025, 11, 12),
         khoiLuongTuoiKg: 4200,
         donGia: 22800,
@@ -619,7 +638,7 @@ class AppStore extends ChangeNotifier {
       DotThuHoach(
         id: 'th-02',
         vuId: 'mv-2526',
-        khuVuon: gardenName,
+        khuVuon: seededGardenName,
         ngay: DateTime(2025, 11, 28),
         khoiLuongTuoiKg: 3980,
         donGia: 22800,
@@ -630,7 +649,7 @@ class AppStore extends ChangeNotifier {
       DotThuHoach(
         id: 'th-03',
         vuId: 'mv-2526',
-        khuVuon: gardenName,
+        khuVuon: seededGardenName,
         ngay: DateTime(2025, 12, 15),
         khoiLuongTuoiKg: 4300,
         donGia: 22700,
@@ -640,7 +659,7 @@ class AppStore extends ChangeNotifier {
       DotThuHoach(
         id: 'th-10',
         vuId: 'mv-2425',
-        khuVuon: gardenName,
+        khuVuon: seededGardenName,
         ngay: DateTime(2024, 11, 20),
         khoiLuongTuoiKg: 6500,
         donGia: 19500,
@@ -650,7 +669,7 @@ class AppStore extends ChangeNotifier {
       DotThuHoach(
         id: 'th-11',
         vuId: 'mv-2425',
-        khuVuon: gardenName,
+        khuVuon: seededGardenName,
         ngay: DateTime(2024, 12, 8),
         khoiLuongTuoiKg: 6500,
         donGia: 19500,
@@ -660,7 +679,7 @@ class AppStore extends ChangeNotifier {
       DotThuHoach(
         id: 'th-20',
         vuId: 'mv-2324',
-        khuVuon: gardenName,
+        khuVuon: seededGardenName,
         ngay: DateTime(2023, 12, 2),
         khoiLuongTuoiKg: 11200,
         donGia: 18000,
@@ -716,13 +735,17 @@ class AppStore extends ChangeNotifier {
       ),
     ];
 
-    return AppStore._(
+    final store = AppStore._(
       seasons: seasons,
       expenses: expenses,
       harvests: harvests,
       prices: prices,
       seasonId: 'mv-2526',
+      farmerNameInit: seededFarmerName,
+      gardenNameInit: seededGardenName,
     );
+    store._currentStage = 7;
+    return store;
   }
 
   final List<VuMua> seasons;
@@ -732,16 +755,41 @@ class AppStore extends ChangeNotifier {
 
   String _seasonId;
   bool phoiSayConfirmed = false;
-  int _currentStage = 7;
+  int _currentStage = 0;
 
   /// Trạng thái lưu trữ / sao lưu, hiển thị ở màn Cài đặt.
   String backupState = 'Lưu trên thiết bị';
   DateTime? lastBackupAt;
+  bool isSyncing = false;
+  bool hasPendingSync = false;
   DateTime _updatedAt = DateTime.now();
+
+  /// Đã đồng bộ xong bản mới nhất lên máy chủ hay chưa.
+  bool get isSynced => !isSyncing && !hasPendingSync && lastBackupAt != null;
 
   /// Gọi mỗi khi dữ liệu thay đổi (repository dùng để ghi local + máy chủ).
   VoidCallback? onChanged;
   Future<void> Function()? onSyncNow;
+
+  /// Cập nhật UI trạng thái đồng bộ mà không kích hoạt lại lưu trữ/đồng bộ.
+  void notifySyncStatusChanged() => super.notifyListeners();
+
+  TransactionRepository? _transactions;
+
+  void attachTransactions(TransactionRepository repo) {
+    if (identical(_transactions, repo)) return;
+    _transactions?.removeListener(_onTransactionsChanged);
+    _transactions = repo;
+    repo.addListener(_onTransactionsChanged);
+  }
+
+  void _onTransactionsChanged() => super.notifyListeners();
+
+  @override
+  void dispose() {
+    _transactions?.removeListener(_onTransactionsChanged);
+    super.dispose();
+  }
 
   DateTime get updatedAt => _updatedAt;
 
@@ -776,6 +824,13 @@ class AppStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setStage(int index) {
+    final clamped = index.clamp(0, growthStages.length - 1);
+    if (_currentStage == clamped) return;
+    _currentStage = clamped;
+    notifyListeners();
+  }
+
   // ── Farmer / garden identity ──────────────────────────────────────────────
   String _farmerName;
   String _gardenName;
@@ -783,20 +838,49 @@ class AppStore extends ChangeNotifier {
   String get farmer => _farmerName;
   String get garden => _gardenName;
 
-  /// Initials from farmerName, e.g. "Hà Hoa" → "HH"
+  /// Initials from farmerName, e.g. "Nguyễn Minh" → "NM"
   String get farmerInitials {
-    final parts = _farmerName.trim().split(RegExp(r'\s+'));
+    final parts = _farmerName
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((p) => p.isNotEmpty)
+        .toList();
     if (parts.isEmpty) return '?';
-    if (parts.length == 1) return parts[0][0].toUpperCase();
-    return (parts.first[0] + parts.last[0]).toUpperCase();
+    if (parts.length == 1) return parts[0].substring(0, 1).toUpperCase();
+    return (parts.first.substring(0, 1) + parts.last.substring(0, 1))
+        .toUpperCase();
   }
 
-  void updateFarmerInfo({String? farmerName, String? gardenName}) {
+  void updateFarmerInfo({
+    String? farmerName,
+    String? gardenName,
+    double? dienTichHa,
+    double? mucTieuTuoiKg,
+  }) {
     if (farmerName != null && farmerName.trim().isNotEmpty) {
       _farmerName = farmerName.trim();
     }
     if (gardenName != null && gardenName.trim().isNotEmpty) {
+      final oldGarden = _gardenName;
       _gardenName = gardenName.trim();
+      for (var i = 0; i < seasons.length; i++) {
+        if (seasons[i].khuVuon == oldGarden ||
+            seasons[i].khuVuon == seededGardenName ||
+            seasons[i].khuVuon == 'Khu vườn của tôi') {
+          seasons[i] = seasons[i].copyWith(khuVuon: _gardenName);
+        }
+      }
+    }
+    if ((dienTichHa != null && dienTichHa > 0) ||
+        (mucTieuTuoiKg != null && mucTieuTuoiKg > 0)) {
+      final idx = seasons.indexWhere((s) => s.id == _seasonId);
+      if (idx != -1) {
+        seasons[idx] = seasons[idx].copyWith(
+          dienTichHa: dienTichHa != null && dienTichHa > 0 ? dienTichHa : null,
+          mucTieuTuoiKg:
+              mucTieuTuoiKg != null && mucTieuTuoiKg > 0 ? mucTieuTuoiKg : null,
+        );
+      }
     }
     notifyListeners();
   }
@@ -825,21 +909,53 @@ class AppStore extends ChangeNotifier {
   double expenseTotal([String? vuId]) =>
       expensesFor(vuId ?? _seasonId).fold(0, (sum, e) => sum + e.soTien);
 
-  double revenue([String? vuId]) =>
-      harvestsFor(vuId ?? _seasonId).fold(0, (sum, h) => sum + h.thanhTien);
+  double transactionRevenue([String? vuId]) {
+    final repo = _transactions;
+    if (repo == null) return 0;
+    final targetId = vuId ?? _seasonId;
+    return repo.realizedRevenueFor(
+      targetId,
+      includeUntagged: targetId == _seasonId,
+    );
+  }
+
+  double transactionSoldKg([String? vuId]) {
+    final repo = _transactions;
+    if (repo == null) return 0;
+    final targetId = vuId ?? _seasonId;
+    return repo.soldGreenKgFor(
+      targetId,
+      includeUntagged: targetId == _seasonId,
+    );
+  }
+
+  double revenue([String? vuId]) {
+    final id = vuId ?? _seasonId;
+    final harvestRevenue =
+        harvestsFor(id).fold(0.0, (sum, h) => sum + h.thanhTien);
+    return harvestRevenue + transactionRevenue(id);
+  }
 
   double freshWeight([String? vuId]) => harvestsFor(vuId ?? _seasonId)
       .fold(0, (sum, h) => sum + h.khoiLuongTuoiKg);
 
-  double greenWeight([String? vuId]) => harvestsFor(vuId ?? _seasonId)
-      .fold(0, (sum, h) => sum + h.khoiLuongNhanKg);
+  double greenWeight([String? vuId]) {
+    final id = vuId ?? _seasonId;
+    final harvestGreen =
+        harvestsFor(id).fold(0.0, (sum, h) => sum + h.khoiLuongNhanKg);
+    return harvestGreen > 0 ? harvestGreen : transactionSoldKg(id);
+  }
 
   double profit([String? vuId]) => revenue(vuId) - expenseTotal(vuId);
 
   double avgSellingPrice([String? vuId]) {
-    final weight = greenWeight(vuId);
+    final id = vuId ?? _seasonId;
+    final harvestRevenue =
+        harvestsFor(id).fold(0.0, (sum, h) => sum + h.thanhTien);
+    final soldKg = transactionSoldKg(id);
+    final weight = (soldKg > 0 && harvestRevenue <= 0) ? soldKg : greenWeight(id);
     if (weight <= 0) return 0;
-    return revenue(vuId) / weight;
+    return revenue(id) / weight;
   }
 
   double costPerKg([String? vuId]) {
@@ -901,6 +1017,18 @@ class AppStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  void updateHarvest(DotThuHoach batch) {
+    final index = harvests.indexWhere((h) => h.id == batch.id);
+    if (index == -1) return;
+    harvests[index] = batch;
+    notifyListeners();
+  }
+
+  void removeHarvest(String id) {
+    harvests.removeWhere((h) => h.id == id);
+    notifyListeners();
+  }
+
   void toggleDried(String id) {
     final index = harvests.indexWhere((h) => h.id == id);
     if (index == -1) return;
@@ -937,7 +1065,7 @@ class AppStore extends ChangeNotifier {
       nam: nam,
       batDau: batDau,
       ketThuc: ketThuc,
-      khuVuon: gardenName,
+      khuVuon: _gardenName,
       dienTichHa: dienTichHa,
       trangThai: 'Đang canh tác',
       mucTieuTuoiKg: mucTieuTuoiKg,
@@ -996,8 +1124,7 @@ class AppStore extends ChangeNotifier {
       farmerNameInit: _toText(json['farmer'], farmerName),
       gardenNameInit: _toText(json['garden'], gardenName),
     );
-    store._currentStage =
-        _toInt(json['currentStage'], store._currentStage);
+    store._currentStage = _toInt(json['currentStage'], 0);
     store.phoiSayConfirmed = json['phoiSayConfirmed'] == true;
     store._updatedAt =
         DateTime.tryParse(json['updatedAt']?.toString() ?? '') ??
@@ -1030,6 +1157,7 @@ class AppStore extends ChangeNotifier {
   @override
   void notifyListeners() {
     _updatedAt = DateTime.now();
+    hasPendingSync = true;
     super.notifyListeners();
     onChanged?.call();
   }

@@ -27,6 +27,9 @@ class _TransactionSaleHubScreenState extends State<TransactionSaleHubScreen>
   void initState() {
     super.initState();
     _tabs = TabController(length: 4, vsync: this);
+    _tabs.addListener(() {
+      if (mounted && !_tabs.indexIsChanging) setState(() {});
+    });
   }
 
   @override

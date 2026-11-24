@@ -23,8 +23,8 @@ public class FarmSnapshotController {
 
     @GetMapping(value = "/{farmId}/snapshot", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<String> getSnapshot(@PathVariable String farmId) {
-        verifyFarmOwnership(farmId);
-        return service.getSnapshot(farmId)
+        String ownedFarmId = resolveOwnedFarmId(farmId);
+        return service.getSnapshot(ownedFarmId)
             .map(ResponseEntity::ok)
             .orElseGet(() -> ResponseEntity.noContent().build());
     }
@@ -33,20 +33,24 @@ public class FarmSnapshotController {
     public ResponseEntity<Void> uploadSnapshot(
             @PathVariable String farmId,
             @RequestBody String snapshotJson) {
-        verifyFarmOwnership(farmId);
-        service.saveSnapshot(farmId, snapshotJson);
+        String ownedFarmId = resolveOwnedFarmId(farmId);
+        service.saveSnapshot(ownedFarmId, snapshotJson);
         return ResponseEntity.ok().build();
     }
 
-    private void verifyFarmOwnership(String farmId) {
+    private String resolveOwnedFarmId(String farmId) {
         UUID currentNongHoId = SecurityUtils.getCurrentNongHoId();
+        if ("nong-ho-minh-hoa".equals(farmId)) {
+            return currentNongHoId.toString();
+        }
         try {
             UUID targetId = UUID.fromString(farmId);
             if (!targetId.equals(currentNongHoId)) {
                 throw new AuthException(HttpStatus.FORBIDDEN, "Không có quyền truy cập dữ liệu nông hộ khác");
             }
+            return targetId.toString();
         } catch (IllegalArgumentException notAUuid) {
-            // Non-UUID farm slug or local identifier
+            return farmId;
         }
     }
 }

@@ -2,7 +2,6 @@ package com.caphe.entity;
 import java.util.UUID;
 import com.caphe.entity.SoDaiLyKyGui;
 import com.caphe.entity.MuaVu;
-import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonManagedReference;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
@@ -31,9 +30,6 @@ public class NongHo {
     @Column(unique = true)
     private String email;
     private String khuVuc;
-
-    @JsonIgnore
-    private String matKhau;
 
     @OneToMany(
             mappedBy = "nongHo",

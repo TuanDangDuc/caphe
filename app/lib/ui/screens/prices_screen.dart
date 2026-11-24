@@ -37,8 +37,7 @@ class _PricesScreenState extends State<PricesScreen> {
           builder: (context, snapshot) {
             final loading = snapshot.connectionState != ConnectionState.done;
             final sources = snapshot.data ?? const <CoffeePriceSource>[];
-            return ListView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+            return Column(
               children: [
                 PageHead(
                   title: 'Giá cà phê',
@@ -46,37 +45,44 @@ class _PricesScreenState extends State<PricesScreen> {
                       ? 'Đang cập nhật từ nguồn tham khảo…'
                       : 'Cập nhật ${formatClock(sources.isEmpty ? DateTime.now() : sources.first.updatedAt)} · ${sources.length} nguồn tham khảo',
                 ),
-                const SizedBox(height: 12),
-                if (loading)
-                  const SurfaceCard(
-                    child: Text(
-                      'Đang tải bảng giá…',
-                      style: TextStyle(fontSize: 11, color: muted),
-                    ),
-                  )
-                else if (snapshot.hasError)
-                  SurfaceCard(
-                    child: Column(
-                      children: [
-                        const EmptyNote(
-                          text: 'Không kết nối được nguồn giá tham khảo.',
-                        ),
-                        const SizedBox(height: 8),
-                        GhostAction(label: 'Thử lại', onPressed: _reload),
-                      ],
-                    ),
-                  )
-                else
-                  for (final source in sources) ...[
-                    _SourceCard(source: source),
-                    const SizedBox(height: 10),
-                  ],
-                const SizedBox(height: 4),
-                const InlineNote(
-                  text:
-                      'Giá chỉ mang tính tham khảo, tổng hợp từ nguồn công khai. '
-                      'Chạm vào một nguồn để xem chi tiết và diễn biến 14 ngày.',
-                  icon: Icons.verified_outlined,
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
+                    children: [
+                      if (loading)
+                        const SurfaceCard(
+                          child: Text(
+                            'Đang tải bảng giá…',
+                            style: TextStyle(fontSize: 11, color: muted),
+                          ),
+                        )
+                      else if (snapshot.hasError)
+                        SurfaceCard(
+                          child: Column(
+                            children: [
+                              const EmptyNote(
+                                text: 'Không kết nối được nguồn giá tham khảo.',
+                              ),
+                              const SizedBox(height: 8),
+                              GhostAction(
+                                  label: 'Thử lại', onPressed: _reload),
+                            ],
+                          ),
+                        )
+                      else
+                        for (final source in sources) ...[
+                          _SourceCard(source: source),
+                          const SizedBox(height: 10),
+                        ],
+                      const SizedBox(height: 4),
+                      const InlineNote(
+                        text:
+                            'Giá chỉ mang tính tham khảo, tổng hợp từ nguồn công khai. '
+                            'Chạm vào một nguồn để xem chi tiết và diễn biến 14 ngày.',
+                        icon: Icons.verified_outlined,
+                      ),
+                    ],
+                  ),
                 ),
               ],
             );
@@ -184,18 +190,18 @@ class _SourceCard extends StatelessWidget {
             children: [
               Expanded(
                 child: _PriceMini(
-                  label: 'Mua vào',
-                  value: quote?.buyPrice == null
+                  label: 'Tham chiếu (TC)',
+                  value: quote == null
                       ? '—'
-                      : formatVnd(quote!.buyPrice!),
+                      : '${formatVnd(quote.effectiveReferencePrice)} đ',
                 ),
               ),
               Expanded(
                 child: _PriceMini(
-                  label: 'Bán ra',
-                  value: quote?.sellPrice == null
+                  label: 'Biến động',
+                  value: quote == null
                       ? '—'
-                      : formatVnd(quote!.sellPrice!),
+                      : '${formatSignedVnd(quote.effectiveChangeAmount)} đ',
                 ),
               ),
               Expanded(
@@ -206,6 +212,48 @@ class _SourceCard extends StatelessWidget {
               ),
             ],
           ),
+          if (source.quotes.length > 1) ...[
+            const SizedBox(height: 10),
+            const Divider(height: 1),
+            const SizedBox(height: 8),
+            const Text(
+              'Giá theo tỉnh thành',
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                color: muted,
+              ),
+            ),
+            const SizedBox(height: 4),
+            for (final q in source.quotes)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 3),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        q.region,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: ink,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      '${formatVnd(q.price)} đ/kg',
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: clayDeep,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    TrendChip(value: q.changePercent),
+                  ],
+                ),
+              ),
+          ],
         ],
       ),
     );

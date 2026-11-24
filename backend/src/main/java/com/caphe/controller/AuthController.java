@@ -1,10 +1,7 @@
 package com.caphe.controller;
 
 import com.caphe.dto.AuthResponse;
-import com.caphe.dto.LoginRequest;
 import com.caphe.dto.OtpResponse;
-import com.caphe.dto.RegisterRequest;
-import com.caphe.dto.ResetPasswordRequest;
 import com.caphe.dto.SendOtpRequest;
 import com.caphe.dto.SendEmailOtpRequest;
 import com.caphe.dto.VerifyOtpRequest;
@@ -19,21 +16,6 @@ import org.springframework.web.bind.annotation.*;
 @RequiredArgsConstructor
 public class AuthController {
     private final OtpAuthService otpAuthService;
-
-    @PostMapping("/register")
-    public AuthResponse register(@Valid @RequestBody RegisterRequest request) {
-        return otpAuthService.register(request);
-    }
-
-    @PostMapping("/login")
-    public AuthResponse login(@Valid @RequestBody LoginRequest request) {
-        return otpAuthService.loginWithPassword(request);
-    }
-
-    @PostMapping("/reset-password")
-    public AuthResponse resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
-        return otpAuthService.resetPassword(request);
-    }
 
     @PostMapping("/otp/send")
     public OtpResponse sendOtp(@Valid @RequestBody SendOtpRequest request) {

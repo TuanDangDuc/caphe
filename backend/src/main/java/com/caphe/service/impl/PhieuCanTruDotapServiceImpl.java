@@ -5,7 +5,6 @@ import com.caphe.dto.PhieuCanTruDotapResponse;
 import com.caphe.entity.MuaVu;
 import com.caphe.entity.PhieuCanTruDotap;
 import com.caphe.entity.SoDaiLyKyGui;
-import com.caphe.exception.AuthException;
 import com.caphe.exception.ResourceNotFoundException;
 import com.caphe.repository.DaiLyKyGuiRepository;
 import com.caphe.repository.MuaVuRepository;
@@ -29,24 +28,16 @@ public class PhieuCanTruDotapServiceImpl implements PhieuCanTruDotapService {
   private final DaiLyKyGuiRepository daiLyRepository;
 
   public PhieuCanTruDotapResponse create(PhieuCanTruDotapRequest request) {
-    UUID currentNongHoId = getCurrentNongHoIdOrNull();
+    UUID currentNongHoId = SecurityUtils.getCurrentNongHoId();
     MuaVu muaVu =
-        currentNongHoId != null
-            ? muaVuRepository
-                .findByIdAndNongHoId(request.muaVuId(), currentNongHoId)
-                .orElseThrow(() -> new ResourceNotFoundException("MuaVu", request.muaVuId()))
-            : muaVuRepository
-                .findById(request.muaVuId())
-                .orElseThrow(() -> new ResourceNotFoundException("MuaVu", request.muaVuId()));
+        muaVuRepository
+            .findByIdAndNongHoId(request.muaVuId(), currentNongHoId)
+            .orElseThrow(() -> new ResourceNotFoundException("MuaVu", request.muaVuId()));
 
     SoDaiLyKyGui daiLy =
-        currentNongHoId != null
-            ? daiLyRepository
-                .findByIdAndNongHoId(request.daiLyId(), currentNongHoId)
-                .orElseThrow(() -> new ResourceNotFoundException("SoDaiLyKyGui", request.daiLyId()))
-            : daiLyRepository
-                .findById(request.daiLyId())
-                .orElseThrow(() -> new ResourceNotFoundException("SoDaiLyKyGui", request.daiLyId()));
+        daiLyRepository
+            .findByIdAndNongHoId(request.daiLyId(), currentNongHoId)
+            .orElseThrow(() -> new ResourceNotFoundException("SoDaiLyKyGui", request.daiLyId()));
 
     PhieuCanTruDotap entity =
         PhieuCanTruDotap.builder()
@@ -69,29 +60,31 @@ public class PhieuCanTruDotapServiceImpl implements PhieuCanTruDotapService {
             .daiLy(daiLy)
             .build();
     PhieuCanTruDotap savedEntity = repository.save(entity);
-    BigDecimal netKg =
-        savedEntity.getKhoiLuongThucNhanKg() != null
-            ? savedEntity.getKhoiLuongThucNhanKg()
-            : savedEntity.getTongSoCanKg();
-    if (netKg != null && netKg.compareTo(BigDecimal.ZERO) > 0) {
-      BigDecimal currentStock =
-          daiLy.getTongTonKhoNguyenKg() != null
-              ? daiLy.getTongTonKhoNguyenKg()
-              : BigDecimal.ZERO;
-      daiLy.setTongTonKhoNguyenKg(currentStock.add(netKg));
-      daiLyRepository.save(daiLy);
-    }
+    adjustDealerStock(daiLy, consignmentKg(savedEntity));
     return toResponse(savedEntity);
   }
 
   public PhieuCanTruDotapResponse update(UUID id, PhieuCanTruDotapRequest request) {
     PhieuCanTruDotap entity = findEntity(id);
+    SoDaiLyKyGui oldDaiLy = entity.getDaiLy();
+    BigDecimal oldKg = consignmentKg(entity);
     apply(entity, request);
-    return toResponse(repository.save(entity));
+    PhieuCanTruDotap saved = repository.save(entity);
+    SoDaiLyKyGui newDaiLy = saved.getDaiLy();
+    BigDecimal newKg = consignmentKg(saved);
+    if (oldDaiLy != null && newDaiLy != null && oldDaiLy.getId().equals(newDaiLy.getId())) {
+      adjustDealerStock(newDaiLy, newKg.subtract(oldKg));
+    } else {
+      adjustDealerStock(oldDaiLy, oldKg.negate());
+      adjustDealerStock(newDaiLy, newKg);
+    }
+    return toResponse(saved);
   }
 
   public void delete(UUID id) {
-    repository.delete(findEntity(id));
+    PhieuCanTruDotap entity = findEntity(id);
+    adjustDealerStock(entity.getDaiLy(), consignmentKg(entity).negate());
+    repository.delete(entity);
   }
 
   public PhieuCanTruDotapResponse getById(UUID id) {
@@ -99,57 +92,45 @@ public class PhieuCanTruDotapServiceImpl implements PhieuCanTruDotapService {
   }
 
   public List<PhieuCanTruDotapResponse> getAll() {
-    UUID nongHoId = getCurrentNongHoIdOrNull();
-    return nongHoId != null
-        ? repository.findByMuaVuNongHoId(nongHoId).stream().map(this::toResponse).toList()
-        : repository.findAll().stream().map(this::toResponse).toList();
+    UUID nongHoId = SecurityUtils.getCurrentNongHoId();
+    return repository.findByMuaVuNongHoId(nongHoId).stream().map(this::toResponse).toList();
   }
 
   private PhieuCanTruDotap findEntity(UUID id) {
-    UUID nongHoId = getCurrentNongHoIdOrNull();
-    return nongHoId != null
-        ? repository
-            .findByIdAndMuaVuNongHoId(id, nongHoId)
-            .orElseThrow(() -> new ResourceNotFoundException("PhieuCanTruDotap", id))
-        : repository
-            .findById(id)
-            .orElseThrow(() -> new ResourceNotFoundException("PhieuCanTruDotap", id));
+    UUID nongHoId = SecurityUtils.getCurrentNongHoId();
+    return repository
+        .findByIdAndMuaVuNongHoId(id, nongHoId)
+        .orElseThrow(() -> new ResourceNotFoundException("PhieuCanTruDotap", id));
   }
 
   private void apply(PhieuCanTruDotap entity, PhieuCanTruDotapRequest request) {
-    UUID currentNongHoId = getCurrentNongHoIdOrNull();
+    UUID currentNongHoId = SecurityUtils.getCurrentNongHoId();
     MuaVu muaVu =
-        currentNongHoId != null
-            ? muaVuRepository
-                .findByIdAndNongHoId(request.muaVuId(), currentNongHoId)
-                .orElseThrow(() -> new ResourceNotFoundException("MuaVu", request.muaVuId()))
-            : muaVuRepository
-                .findById(request.muaVuId())
-                .orElseThrow(() -> new ResourceNotFoundException("MuaVu", request.muaVuId()));
+        muaVuRepository
+            .findByIdAndNongHoId(request.muaVuId(), currentNongHoId)
+            .orElseThrow(() -> new ResourceNotFoundException("MuaVu", request.muaVuId()));
 
     SoDaiLyKyGui daiLy =
-        currentNongHoId != null
-            ? daiLyRepository
-                .findByIdAndNongHoId(request.daiLyId(), currentNongHoId)
-                .orElseThrow(() -> new ResourceNotFoundException("SoDaiLyKyGui", request.daiLyId()))
-            : daiLyRepository
-                .findById(request.daiLyId())
-                .orElseThrow(() -> new ResourceNotFoundException("SoDaiLyKyGui", request.daiLyId()));
+        daiLyRepository
+            .findByIdAndNongHoId(request.daiLyId(), currentNongHoId)
+            .orElseThrow(() -> new ResourceNotFoundException("SoDaiLyKyGui", request.daiLyId()));
 
-    entity.setTongSoCanKg(request.tongSoCanKg());
-    entity.setCoTruBi(request.coTruBi());
-    entity.setSoLuongBao(request.soLuongBao());
-    entity.setTrongLuongVoBao(request.trongLuongVoBao());
-    entity.setKhoiLuongTinhKg(request.khoiLuongTinhKg());
-    entity.setDoAmDoDuoc(request.doAmDoDuoc());
-    entity.setDoTapDoDuoc(request.doTapDoDuoc());
-    entity.setSoKyTruChuanBao(request.soKyTruChuanBao());
-    entity.setCoDuDiTruChuan(request.coDuDiTruChuan());
-    entity.setSoKyTruThucTe(request.soKyTruThucTe());
-    entity.setKhoiLuongThucNhanKg(request.khoiLuongThucNhanKg());
-    entity.setDonGiaGiaoDich(request.donGiaGiaoDich());
-    entity.setThanhTien(request.thanhTien());
-    entity.setLoaiXuLy(request.loaiXuLy());
+    if (request.tongSoCanKg() != null) entity.setTongSoCanKg(request.tongSoCanKg());
+    if (request.coTruBi() != null) entity.setCoTruBi(request.coTruBi());
+    if (request.soLuongBao() != null) entity.setSoLuongBao(request.soLuongBao());
+    if (request.trongLuongVoBao() != null) entity.setTrongLuongVoBao(request.trongLuongVoBao());
+    if (request.khoiLuongTinhKg() != null) entity.setKhoiLuongTinhKg(request.khoiLuongTinhKg());
+    if (request.doAmDoDuoc() != null) entity.setDoAmDoDuoc(request.doAmDoDuoc());
+    if (request.doTapDoDuoc() != null) entity.setDoTapDoDuoc(request.doTapDoDuoc());
+    if (request.soKyTruChuanBao() != null) entity.setSoKyTruChuanBao(request.soKyTruChuanBao());
+    if (request.coDuDiTruChuan() != null) entity.setCoDuDiTruChuan(request.coDuDiTruChuan());
+    if (request.soKyTruThucTe() != null) entity.setSoKyTruThucTe(request.soKyTruThucTe());
+    if (request.khoiLuongThucNhanKg() != null) {
+      entity.setKhoiLuongThucNhanKg(request.khoiLuongThucNhanKg());
+    }
+    if (request.donGiaGiaoDich() != null) entity.setDonGiaGiaoDich(request.donGiaGiaoDich());
+    if (request.thanhTien() != null) entity.setThanhTien(request.thanhTien());
+    if (request.loaiXuLy() != null) entity.setLoaiXuLy(request.loaiXuLy());
     if (request.ngayCan() != null) {
       entity.setNgayCan(request.ngayCan());
     }
@@ -157,12 +138,26 @@ public class PhieuCanTruDotapServiceImpl implements PhieuCanTruDotapService {
     entity.setDaiLy(daiLy);
   }
 
-  private UUID getCurrentNongHoIdOrNull() {
-    try {
-      return SecurityUtils.getCurrentNongHoId();
-    } catch (AuthException e) {
-      return null;
-    }
+  private boolean isConsignment(String loaiXuLy) {
+    return loaiXuLy == null || !"BAN_NGAY".equalsIgnoreCase(loaiXuLy.trim());
+  }
+
+  private BigDecimal consignmentKg(PhieuCanTruDotap entity) {
+    if (!isConsignment(entity.getLoaiXuLy())) return BigDecimal.ZERO;
+    BigDecimal kg =
+        entity.getKhoiLuongThucNhanKg() != null
+            ? entity.getKhoiLuongThucNhanKg()
+            : entity.getTongSoCanKg();
+    return (kg != null && kg.compareTo(BigDecimal.ZERO) > 0) ? kg : BigDecimal.ZERO;
+  }
+
+  private void adjustDealerStock(SoDaiLyKyGui daiLy, BigDecimal delta) {
+    if (daiLy == null || delta == null || delta.compareTo(BigDecimal.ZERO) == 0) return;
+    BigDecimal current =
+        daiLy.getTongTonKhoNguyenKg() != null ? daiLy.getTongTonKhoNguyenKg() : BigDecimal.ZERO;
+    BigDecimal next = current.add(delta);
+    daiLy.setTongTonKhoNguyenKg(next.compareTo(BigDecimal.ZERO) < 0 ? BigDecimal.ZERO : next);
+    daiLyRepository.save(daiLy);
   }
 
   private PhieuCanTruDotapResponse toResponse(PhieuCanTruDotap entity) {

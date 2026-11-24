@@ -158,5 +158,182 @@ void main() {
         expect(e, isNotNull);
       }
     });
+
+    test('fetches and parses giacaphe.com CSS ::after provincial coffee table', () async {
+      const giacapheHtml = '''
+        <style>
+          .a1:after{ content:'71,800' }
+          .c1:after{ content:'-2,000' }
+          .a2:after{ content:'71,200' }
+          .c2:after{ content:'-2,000' }
+          .a3:after{ content:'71,800' }
+          .c3:after{ content:'+500' }
+          .a4:after{ content:'72,000' }
+          .c4:after{ content:'-2,000' }
+          .p1:after{ content:'133,000' }
+          .r1:after{ content:'25,570' }
+        </style>
+        <table class="price-table">
+          <tbody>
+            <tr><td><a href="#">Đắk Lắk</a></td><td><span class='a1 TgtyZGE'></span></td><td><span class='c1 TgtyZGE'></span></td></tr>
+            <tr><td><a href="#">Lâm Đồng</a></td><td><span class='a2 TgtyZGE'></span></td><td><span class='c2 TgtyZGE'></span></td></tr>
+            <tr><td><a href="#">Gia Lai</a></td><td><span class='a3 TgtyZGE'></span></td><td><span class='c3 TgtyZGE'></span></td></tr>
+            <tr><td><a href="#">Đắk Nông</a></td><td><span class='a4 TgtyZGE'></span></td><td><span class='c4 TgtyZGE'></span></td></tr>
+            <tr><td><a href="#">Hồ tiêu</a></td><td><span class='p1 TgtyZGE'></span></td><td><span>0</span></td></tr>
+            <tr><td><a href="#">Tỷ giá USD/VND</a></td><td><span class='r1 TgtyZGE'></span></td><td><span>+2</span></td></tr>
+          </tbody>
+        </table>
+      ''';
+
+      final primaryMock = MockClient((request) async {
+        return http.Response.bytes(
+          utf8.encode(jsonEncode({
+            'timestamp': '2026-11-22T01:30:03+00:00',
+            'usd_vnd': 25420,
+            'vietnam_farmgate': {'value': 71800, 'region': 'Dak Lak'},
+            'ice_robusta': {'value': 4565, 'change_pct': 0.5},
+            'ice_arabica': {'value': 4.13, 'change_pct': -0.2},
+          })),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      });
+
+      final provincialMock = MockClient((request) async {
+        expect(request.url.host, 'giacaphe.com');
+        return http.Response.bytes(
+          utf8.encode(giacapheHtml),
+          200,
+          headers: {'content-type': 'text/html; charset=utf-8'},
+        );
+      });
+
+      final api = BuonMaThuotCoffeePriceApi(
+        client: primaryMock,
+        provincialClient: provincialMock,
+      );
+      final sources = await api.fetchSources();
+
+      // Merged bmt-farmgate + 4 dedicated provincial sources + 2 ICE benchmarks = 7
+      expect(sources, hasLength(7));
+      final bmt = sources.firstWhere((s) => s.id == 'bmt-farmgate');
+      expect(bmt.quotes.map((q) => q.region).toList(), [
+        'Dak Lak',
+        'Lâm Đồng',
+        'Gia Lai',
+        'Đắk Nông',
+      ]);
+      // Synchronized with Đắk Lắk provincial quote when primary feed has change_pct == 0
+      expect(bmt.mainQuote?.effectiveReferencePrice, 73800.0);
+      expect(bmt.mainQuote?.effectiveChangeAmount, -2000.0);
+      expect(bmt.mainQuote?.changePercent, closeTo(-2000 / 73800 * 100, 0.01));
+
+      final floorHtml = '''
+        <table>
+          <tr><td>London (11/26)</td><td>2,998</td><td>-24</td></tr>
+          <tr><td>New York (12/26)</td><td>274.85</td><td>-7.20</td></tr>
+        </table>
+      ''';
+      final floors = BuonMaThuotCoffeePriceApi.parseFloorChangesFromHtml(floorHtml);
+      expect(floors['ice-robusta'], closeTo(-24 / 3022 * 100, 0.01));
+      expect(floors['ice-arabica'], closeTo(-7.20 / 282.05 * 100, 0.01));
+
+      final lamDong = sources.firstWhere((s) => s.id == 'giacaphe-lam-dong');
+      expect(lamDong.mainQuote?.price, 71200.0);
+      expect(lamDong.mainQuote?.changePercent, closeTo(-2000 / 73200 * 100, 0.01));
+
+      final giaLai = sources.firstWhere((s) => s.id == 'giacaphe-gia-lai');
+      expect(giaLai.mainQuote?.price, 71800.0);
+      expect(giaLai.mainQuote?.changePercent, greaterThan(0));
+    });
+
+    test('falls back to chogia.vn plain HTML table when first provincial source fails', () async {
+      const chogiaHtml = '''
+        <table>
+          <thead><tr><th>Địa phương</th><th>Giá trung bình</th><th>Chênh lệch</th></tr></thead>
+          <tbody>
+            <tr><td>Đắk Lắk</td><td>71.800</td><td>-2.000</td></tr>
+            <tr><td>Lâm Đồng</td><td>71.200</td><td>-2.000</td></tr>
+            <tr><td>Gia Lai</td><td>71.800</td><td>-2.000</td></tr>
+            <tr><td>Đắk Nông</td><td>72.000</td><td>-2.000</td></tr>
+            <tr><td>Kon Tum</td><td>71.600</td><td>-1.500</td></tr>
+            <tr><td>Hồ tiêu</td><td>133.000</td><td>0</td></tr>
+          </tbody>
+        </table>
+      ''';
+
+      final primaryMock = MockClient((request) async {
+        return http.Response.bytes(
+          utf8.encode(
+            jsonEncode({
+              'timestamp': '2026-11-22T01:30:03+00:00',
+              'usd_vnd': 25420,
+              'vietnam_farmgate': {'value': 71800, 'region': 'Đắk Lắk'},
+            }),
+          ),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      });
+
+      final requestedHosts = <String>[];
+      final provincialMock = MockClient((request) async {
+        requestedHosts.add(request.url.host);
+        if (request.url.host == 'giacaphe.com') {
+          return http.Response('Service Unavailable', 503);
+        }
+        return http.Response.bytes(
+          utf8.encode(chogiaHtml),
+          200,
+          headers: {'content-type': 'text/html; charset=utf-8'},
+        );
+      });
+
+      final api = BuonMaThuotCoffeePriceApi(
+        client: primaryMock,
+        provincialClient: provincialMock,
+      );
+      final sources = await api.fetchSources();
+
+      expect(requestedHosts, ['giacaphe.com', 'chogia.vn']);
+      final konTum = sources.firstWhere((s) => s.id == 'giacaphe-kon-tum');
+      expect(konTum.mainQuote?.price, 71600.0);
+      expect(konTum.mainQuote?.source, 'chogia.vn');
+    });
+
+    test('fetchHistory parses provincial DD/MM/YYYY CSS table for giacaphe-* sources', () async {
+      const historyHtml = '''
+        <style>
+          .p1:after{ content:'71,200' }
+          .p2:after{ content:'73,200' }
+          .p3:after{ content:'74,500' }
+        </style>
+        <table>
+          <tbody>
+            <tr><td>22/11/2026</td><td><span class='p1 TgtyZGE'></span></td><td>-2,000</td></tr>
+            <tr><td>21/11/2026</td><td><span class='p2 TgtyZGE'></span></td><td>-1,300</td></tr>
+            <tr><td>20/11/2026</td><td><span class='p3 TgtyZGE'></span></td><td>0</td></tr>
+          </tbody>
+        </table>
+      ''';
+
+      final provincialMock = MockClient((request) async {
+        expect(request.url.toString(), 'https://giacaphe.com/gia-ca-phe-lam-dong/');
+        return http.Response.bytes(
+          utf8.encode(historyHtml),
+          200,
+          headers: {'content-type': 'text/html; charset=utf-8'},
+        );
+      });
+
+      final api = BuonMaThuotCoffeePriceApi(provincialClient: provincialMock);
+      final history = await api.fetchHistory('giacaphe-lam-dong', days: 14);
+
+      expect(history, hasLength(3));
+      expect(history[0].date, DateTime(2026, 11, 20));
+      expect(history[0].price, 74500.0);
+      expect(history[2].date, DateTime(2026, 11, 22));
+      expect(history[2].price, 71200.0);
+    });
   });
 }

@@ -1,8 +1,16 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
 
 import '../../../data/app_scope.dart';
 import '../../../models/virtual_consignment.dart';
 import '../../../services/pricing_simulation_service.dart';
+import '../../../services/weighing_calculator_service.dart';
+import '../../../ui/widgets/ui_kit.dart';
+import '../../transaction/data/transaction_repository.dart';
 import '../data/partner_api_service.dart';
 import '../models/dealer.dart';
 import '../models/advance_loan.dart';
@@ -81,7 +89,10 @@ class _ConsignmentLedgerScreenState
   String _toText(dynamic value) {
     return value?.toString() ?? '';
   }
-Future<void> _loadData() async {
+
+  String _friendlyError(Object e) => _friendlyLedgerError(e);
+
+  Future<void> _loadData() async {
     if (!mounted) return;
 
     setState(() {
@@ -126,8 +137,45 @@ Future<void> _loadData() async {
             muaVuId: seasonId,
             donGia: _toDouble(receipt['donGiaGiaoDich']),
             thanhTien: _toDouble(receipt['thanhTien']),
+            tongSoCanKg: _toDouble(receipt['tongSoCanKg']),
+            coTruBi: receipt['coTruBi'] == true || receipt['coTruBi'] == 1,
+            soLuongBao: _toDouble(receipt['soLuongBao']),
+            trongLuongVoBao: _toDouble(receipt['trongLuongVoBao']),
+            doAmDoDuoc: _toDouble(receipt['doAmDoDuoc']),
+            doTapDoDuoc: _toDouble(receipt['doTapDoDuoc']),
+            soKyTruThucTe: _toDouble(receipt['soKyTruThucTe']),
+            coDuDiTruChuan: receipt['coDuDiTruChuan'] == true ||
+                receipt['coDuDiTruChuan'] == 1,
           ),
         );
+      }
+
+      if (widget.api == null) {
+        final existingIds = {for (final c in loadedConsignments) c.id};
+        for (final t in transactionRepo.getTickets()) {
+          if (existingIds.contains(t.id)) continue;
+          loadedConsignments.add(
+            VirtualConsignment(
+              id: t.id,
+              dealer: t.tenDaiLy.isEmpty ? 'Đại lý không xác định' : t.tenDaiLy,
+              cropYear: t.ngayCan.year,
+              weightKg: t.khoiLuongThucNhanKg,
+              note: t.loaiXuLy,
+              dealerId: t.daiLyId,
+              muaVuId: t.muaVuId,
+              donGia: t.donGiaGiaoDich,
+              thanhTien: t.thanhTien,
+              tongSoCanKg: t.tongSoCanKg,
+              coTruBi: t.coTruBi,
+              soLuongBao: t.soLuongBao,
+              trongLuongVoBao: t.trongLuongVoBao,
+              doAmDoDuoc: t.doAmDoDuoc,
+              doTapDoDuoc: t.doTapDoDuoc,
+              soKyTruThucTe: t.soKyTruThucTe,
+              coDuDiTruChuan: t.coDuDiTruChuan,
+            ),
+          );
+        }
       }
 
       if (!mounted) return;
@@ -139,10 +187,40 @@ Future<void> _loadData() async {
       });
     } catch (e) {
       if (!mounted) return;
+      if (widget.api == null && transactionRepo.getTickets().isNotEmpty) {
+        final localConsignments = [
+          for (final t in transactionRepo.getTickets())
+            VirtualConsignment(
+              id: t.id,
+              dealer: t.tenDaiLy.isEmpty ? 'Đại lý không xác định' : t.tenDaiLy,
+              cropYear: t.ngayCan.year,
+              weightKg: t.khoiLuongThucNhanKg,
+              note: t.loaiXuLy,
+              dealerId: t.daiLyId,
+              muaVuId: t.muaVuId,
+              donGia: t.donGiaGiaoDich,
+              thanhTien: t.thanhTien,
+              tongSoCanKg: t.tongSoCanKg,
+              coTruBi: t.coTruBi,
+              soLuongBao: t.soLuongBao,
+              trongLuongVoBao: t.trongLuongVoBao,
+              doAmDoDuoc: t.doAmDoDuoc,
+              doTapDoDuoc: t.doTapDoDuoc,
+              soKyTruThucTe: t.soKyTruThucTe,
+              coDuDiTruChuan: t.coDuDiTruChuan,
+            ),
+        ];
+        setState(() {
+          _consignments = localConsignments;
+          _isLoading = false;
+          _errorMessage = null;
+        });
+        return;
+      }
 
       setState(() {
         _isLoading = false;
-        _errorMessage = e.toString();
+        _errorMessage = _friendlyError(e);
       });
     }
   }
@@ -446,178 +524,26 @@ String _formatNumber(double value) {
           };
           await _api.updateConsignment(item.id, requestBody);
           await _loadData();
+          if (widget.api == null) {
+            unawaited(transactionRepo.syncNow());
+          }
           if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Đã cập nhật phiếu cân thành công!'),
-              ),
-            );
+            showAppToast(context, 'Đã cập nhật phiếu cân thành công!');
           }
         },
       ),
     );
   }
-Future<void> _showSimulation(VirtualConsignment item) async {
-    final priceController = TextEditingController(
-      text: item.donGia > 0
-          ? item.donGia.toStringAsFixed(0)
-          : '115000',
-    );
-
-    final weightController = TextEditingController(
-      text: item.weightKg.toStringAsFixed(0),
-    );
-
-    PriceSimulationResult? result;
-    String? error;
-
+  Future<void> _showSimulation(VirtualConsignment item) async {
     final loans = _getDealerLoans(item.dealerId);
-
     await showDialog<void>(
       context: context,
-      builder: (dialogContext) {
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            return AlertDialog(
-              title: const Text('Mô phỏng chốt giá'),
-              content: SingleChildScrollView(
-                child: SizedBox(
-                  width: 420,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Phiếu: ${item.id}'),
-                      Text('Đại lý: ${item.dealer}'),
-                      const SizedBox(height: 16),
-                      TextField(
-                        controller: weightController,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(
-                          labelText: 'Khối lượng chốt (kg)',
-                          border: OutlineInputBorder(),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: priceController,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(
-                          labelText: 'Đơn giá chốt (đ/kg)',
-                          border: OutlineInputBorder(),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Text('Khoản ứng còn dư nợ: ${loans.length}'),
-                      const SizedBox(height: 12),
-                      if (error != null)
-                        Text(
-                          error!,
-                          style: const TextStyle(color: Colors.red),
-                        ),
-                      if (result != null) ...[
-                        const Divider(),
-                        _buildInfoRow(
-                          'Tổng tiền bán',
-                          '${_formatNumber(result!.tongTienBan)} đ',
-                        ),
-                        _buildInfoRow(
-                          'Tiền gốc cần trừ',
-                          '${_formatNumber(result!.tienGocCanTru)} đ',
-                        ),
-                        _buildInfoRow(
-                          'Tiền lãi phát sinh',
-                          '${_formatNumber(result!.tienLaiPhatSinh)} đ',
-                        ),
-_buildInfoRow(
-                          'Tổng khấu trừ',
-                          '${_formatNumber(result!.tongKhauTruCongNo)} đ',
-                        ),
-                        _buildInfoRow(
-                          'Thực lĩnh dự kiến',
-                          '${_formatNumber(result!.tienThucLinh)} đ',
-                        ),
-_buildInfoRow(
-                          'Dư nợ gốc còn lại',
-                          '${_formatNumber(result!.duNoGocConLaiSauChot)} đ',
-                        ),
-                        _buildInfoRow(
-                          'Khối lượng còn lại',
-                          '${_formatNumber(result!.khoiLuongTonConLaiKg)} kg',
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'Đây chỉ là kết quả mô phỏng, chưa ghi vào hệ thống.',
-                          style: TextStyle(
-                            color: Colors.orange.shade800,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(dialogContext),
-                  child: const Text('Đóng'),
-                ),
-                FilledButton.icon(
-                  onPressed: () {
-                    final weight = _toDouble(weightController.text);
-                    final price = _toDouble(priceController.text);
-
-                    if (weight <= 0 || price <= 0) {
-                      setDialogState(() {
-                        error =
-                            'Vui lòng nhập khối lượng và đơn giá hợp lệ.';
-                        result = null;
-                      });
-                      return;
-                    }
-
-                    if (weight > item.weightKg) {
-                      setDialogState(() {
-                        error =
-                            'Khối lượng chốt không được vượt quá khối lượng thực nhận.';
-                        result = null;
-                      });
-                      return;
-                    }
-
-                    try {
-                      final simulation =
-                          _pricingService.simulatePriceClosure(
-                        khoiLuongTonHienTaiKg: item.weightKg,
-                        khoiLuongChotKg: weight,
-                        donGiaDaiLyChot: price,
-                        loans: loans,
-                      );
-
-                      setDialogState(() {
-                        result = simulation;
-                        error = null;
-                      });
-                    } catch (e) {
-                      setDialogState(() {
-                        error = 'Không thể mô phỏng: $e';
-                        result = null;
-                      });
-                    }
-                  },
-                  icon: const Icon(Icons.calculate),
-                  label: const Text('Tính thử'),
-                ),
-              ],
-            );
-          },
-        );
-      },
+      builder: (dialogContext) => _SimulateConsignmentDialog(
+        item: item,
+        loans: loans,
+        pricingService: _pricingService,
+      ),
     );
-
-    priceController.dispose();
-    weightController.dispose();
   }
 @override
   Widget build(BuildContext context) {
@@ -708,6 +634,9 @@ Icons.receipt_long_outlined,
                       const SizedBox(height: 18),
                       TextField(
                         controller: _searchController,
+                        autocorrect: false,
+                        smartDashesType: SmartDashesType.disabled,
+                        smartQuotesType: SmartQuotesType.disabled,
                         onChanged: (value) {
                           setState(() {
                             _searchQuery = value;
@@ -850,7 +779,7 @@ class _EditConsignmentDialogState extends State<_EditConsignmentDialog> {
       if (mounted) {
         setState(() {
           _isSaving = false;
-          _error = 'Không thể lưu: $e';
+          _error = 'Không thể lưu: ${_friendlyLedgerError(e)}';
         });
       }
     }
@@ -900,6 +829,9 @@ class _EditConsignmentDialogState extends State<_EditConsignmentDialog> {
               const SizedBox(height: 12),
               TextField(
                 controller: _processingController,
+                autocorrect: false,
+                smartDashesType: SmartDashesType.disabled,
+                smartQuotesType: SmartQuotesType.disabled,
                 decoration: const InputDecoration(
                   labelText: 'Loại xử lý / ghi chú',
                   border: OutlineInputBorder(),
@@ -933,6 +865,425 @@ class _EditConsignmentDialogState extends State<_EditConsignmentDialog> {
                   ),
                 )
               : const Text('Lưu thay đổi'),
+        ),
+      ],
+    );
+  }
+}
+
+String _friendlyLedgerError(Object e) {
+  final raw = e.toString().replaceFirst('Exception: ', '').trim();
+  if (e is TimeoutException ||
+      e is http.ClientException ||
+      raw.contains('SocketException') ||
+      raw.contains('Connection refused') ||
+      raw.contains('Failed host lookup') ||
+      raw.contains('Network is unreachable')) {
+    return 'Không kết nối được máy chủ. Vui lòng kiểm tra mạng và thử lại.';
+  }
+  return raw.isEmpty ? 'Có lỗi xảy ra. Vui lòng thử lại.' : raw;
+}
+
+class _SimulateConsignmentDialog extends StatefulWidget {
+  const _SimulateConsignmentDialog({
+    required this.item,
+    required this.loans,
+    required this.pricingService,
+  });
+
+  final VirtualConsignment item;
+  final List<AdvanceLoanRecord> loans;
+  final PricingSimulationService pricingService;
+
+  @override
+  State<_SimulateConsignmentDialog> createState() =>
+      _SimulateConsignmentDialogState();
+}
+
+class _SimulateConsignmentDialogState
+    extends State<_SimulateConsignmentDialog> {
+  final _calculator = WeighingCalculatorService();
+
+  late final TextEditingController _weightController;
+  late final TextEditingController _priceController;
+  late final TextEditingController _moistureController;
+  late final TextEditingController _impurityController;
+  late final TextEditingController _bagCountController;
+  late final TextEditingController _bagWeightController;
+  late final TextEditingController _overrideDeductionController;
+
+  late bool _coTruBi;
+  late bool _coDuDi;
+
+  WeighingCalculationResult? _weighingResult;
+  PriceSimulationResult? _priceResult;
+  double _remainingWeightKg = 0;
+  String? _error;
+
+  String _fmtNum(double v) =>
+      (v - v.roundToDouble()).abs() < 0.01
+          ? v.round().toString()
+          : v.toStringAsFixed(1);
+
+  @override
+  void initState() {
+    super.initState();
+    final item = widget.item;
+    _coTruBi = item.coTruBi;
+    _coDuDi = item.coDuDiTruChuan;
+    _weightController = TextEditingController(
+      text: item.weightKg > 0 ? _fmtNum(item.weightKg) : '',
+    );
+    _priceController = TextEditingController(
+      text: item.donGia > 0 ? item.donGia.toStringAsFixed(0) : '115000',
+    );
+    _moistureController = TextEditingController(
+      text: item.doAmDoDuoc > 0 ? _fmtNum(item.doAmDoDuoc) : '',
+    );
+    _impurityController = TextEditingController(
+      text: item.doTapDoDuoc > 0 ? _fmtNum(item.doTapDoDuoc) : '',
+    );
+    _bagCountController = TextEditingController(
+      text: item.soLuongBao > 0 ? _fmtNum(item.soLuongBao) : '',
+    );
+    _bagWeightController = TextEditingController(
+      text: item.trongLuongVoBao > 0 ? _fmtNum(item.trongLuongVoBao) : '',
+    );
+    _overrideDeductionController = TextEditingController(
+      text: item.coDuDiTruChuan && item.soKyTruThucTe > 0
+          ? _fmtNum(item.soKyTruThucTe)
+          : '',
+    );
+  }
+
+  @override
+  void dispose() {
+    _weightController.dispose();
+    _priceController.dispose();
+    _moistureController.dispose();
+    _impurityController.dispose();
+    _bagCountController.dispose();
+    _bagWeightController.dispose();
+    _overrideDeductionController.dispose();
+    super.dispose();
+  }
+
+  double _parseNum(String text) =>
+      double.tryParse(text.trim().replaceAll(',', '.')) ?? 0;
+
+  double _parsePrice(String text) =>
+      double.tryParse(text.trim().replaceAll(',', '').replaceAll('.', '')) ??
+      0;
+
+  String _formatVnd(double value) => value
+      .toStringAsFixed(0)
+      .replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => '.');
+
+  void _calculate() {
+    final weight = _parseNum(_weightController.text);
+    final price = _parsePrice(_priceController.text);
+    final maxWeight = widget.item.weightKg;
+
+    if (weight <= 0 || price <= 0) {
+      setState(() {
+        _error = 'Vui lòng nhập khối lượng và đơn giá hợp lệ.';
+        _weighingResult = null;
+        _priceResult = null;
+      });
+      return;
+    }
+    if (maxWeight > 0 && weight > maxWeight + 0.05) {
+      setState(() {
+        _error = 'Khối lượng chốt không được vượt quá khối lượng thực nhận.';
+        _weighingResult = null;
+        _priceResult = null;
+      });
+      return;
+    }
+
+    final moistureRaw = _moistureController.text.trim();
+    final moisture = moistureRaw.isEmpty ? 15.0 : _parseNum(moistureRaw);
+    final impurity = _parseNum(_impurityController.text);
+    final bagCount = _coTruBi ? _parseNum(_bagCountController.text) : 0.0;
+    final bagWeight = _coTruBi ? _parseNum(_bagWeightController.text) : 0.0;
+    final overrideKg = _coDuDi &&
+            _overrideDeductionController.text.trim().isNotEmpty
+        ? _parseNum(_overrideDeductionController.text)
+        : null;
+
+    final weighing = _calculator.calculateWeighing(
+      tongSoCanKg: weight,
+      coTruBi: _coTruBi,
+      soLuongBao: bagCount,
+      trongLuongVoBao: bagWeight,
+      doAmDoDuoc: moisture,
+      doTapDoDuoc: impurity,
+      overrideActualDeductionKg: overrideKg,
+      donGiaGiaoDich: price,
+    );
+
+    if (!weighing.isMoistureInKettRange && overrideKg == null) {
+      setState(() {
+        _error =
+            'Độ ẩm trên 25% ngoài bảng Kett II — bật Dư dị để nhập kg trừ thỏa thuận.';
+        _weighingResult = null;
+        _priceResult = null;
+      });
+      return;
+    }
+
+    final netKg = math.min(weighing.khoiLuongThucNhanKg, weight);
+    try {
+      final simulation = widget.pricingService.simulatePriceClosure(
+        khoiLuongTonHienTaiKg: maxWeight > 0 ? maxWeight : weight,
+        khoiLuongChotKg: netKg,
+        donGiaDaiLyChot: price,
+        loans: widget.loans,
+      );
+      setState(() {
+        _weighingResult = weighing;
+        _priceResult = simulation;
+        _remainingWeightKg = math.max(0.0, maxWeight - weight);
+        _error = null;
+      });
+    } catch (e) {
+      setState(() {
+        _error = 'Không thể mô phỏng: ${_friendlyLedgerError(e)}';
+        _weighingResult = null;
+        _priceResult = null;
+      });
+    }
+  }
+
+  Widget _row(String title, String value, {bool bold = false}) => Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Text(
+                title,
+                style: TextStyle(
+                  color: bold ? Colors.black87 : Colors.grey.shade700,
+                  fontSize: 12.5,
+                  fontWeight: bold ? FontWeight.w700 : FontWeight.normal,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              value,
+              style: TextStyle(
+                fontWeight: bold ? FontWeight.bold : FontWeight.w600,
+                fontSize: 13,
+              ),
+            ),
+          ],
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final w = _weighingResult;
+    final p = _priceResult;
+    return AlertDialog(
+      title: const Text('Mô phỏng chốt giá'),
+      content: SingleChildScrollView(
+        child: SizedBox(
+          width: 420,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Phiếu: ${widget.item.id}'),
+              Text('Đại lý: ${widget.item.dealer}'),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _weightController,
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                inputFormatters: [
+                  FilteringTextInputFormatter.allow(RegExp(r'[\d.,]')),
+                ],
+                decoration: const InputDecoration(
+                  labelText: 'Khối lượng chốt (kg)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _moistureController,
+                      keyboardType:
+                          const TextInputType.numberWithOptions(decimal: true),
+                      inputFormatters: [
+                        FilteringTextInputFormatter.allow(RegExp(r'[\d.,]')),
+                      ],
+                      decoration: const InputDecoration(
+                        labelText: 'Độ ẩm (%)',
+                        hintText: '<15% không trừ',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      controller: _impurityController,
+                      keyboardType:
+                          const TextInputType.numberWithOptions(decimal: true),
+                      inputFormatters: [
+                        FilteringTextInputFormatter.allow(RegExp(r'[\d.,]')),
+                      ],
+                      decoration: const InputDecoration(
+                        labelText: 'Tạp chất (%)',
+                        hintText: '>1% mới trừ',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                title: const Text('Trừ bì vỏ bao', style: TextStyle(fontSize: 13)),
+                value: _coTruBi,
+                onChanged: (v) => setState(() => _coTruBi = v),
+              ),
+              if (_coTruBi)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _bagCountController,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(
+                            labelText: 'Số bao',
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextField(
+                          controller: _bagWeightController,
+                          keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true),
+                          decoration: const InputDecoration(
+                            labelText: 'Kg / bao',
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                title: const Text('Dư dị / kg trừ thỏa thuận',
+                    style: TextStyle(fontSize: 13)),
+                value: _coDuDi,
+                onChanged: (v) => setState(() => _coDuDi = v),
+              ),
+              if (_coDuDi)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: TextField(
+                    controller: _overrideDeductionController,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    decoration: const InputDecoration(
+                      labelText: 'Kg trừ thực tế (kg)',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ),
+              TextField(
+                controller: _priceController,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                decoration: const InputDecoration(
+                  labelText: 'Đơn giá chốt (đ/kg)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text('Khoản ứng còn dư nợ: ${widget.loans.length}'),
+              const SizedBox(height: 8),
+              if (_error != null)
+                Text(
+                  _error!,
+                  style: const TextStyle(color: Colors.red, fontSize: 12.5),
+                ),
+              if (w != null && p != null) ...[
+                const Divider(),
+                _row('Khối lượng tịnh', '${w.khoiLuongTinhKg.toStringAsFixed(1)} kg'),
+                if (w.tongBiKg > 0)
+                  _row('Trừ bì', '−${w.tongBiKg.toStringAsFixed(1)} kg'),
+                if (w.soKyTruAmChuanKg > 0)
+                  _row(
+                    'Trừ ẩm Kett II (${(w.tyLeTruAmChuanPhanTram ?? 0).toStringAsFixed(2)}%)',
+                    '−${w.soKyTruAmChuanKg.toStringAsFixed(1)} kg',
+                  ),
+                if (w.soKyTruTapChuanKg > 0)
+                  _row(
+                    'Trừ tạp chất (${w.tyLeTruTapChuanPhanTram.toStringAsFixed(1)}%)',
+                    '−${w.soKyTruTapChuanKg.toStringAsFixed(1)} kg',
+                  ),
+                if (w.coDuDiTruChuan)
+                  _row(
+                    'Kg trừ thực tế (du di)',
+                    '−${w.soKyTruThucTe.toStringAsFixed(1)} kg',
+                  ),
+                _row(
+                  'Khối lượng thực nhận tính tiền',
+                  '${w.khoiLuongThucNhanKg.toStringAsFixed(1)} kg',
+                  bold: true,
+                ),
+                const Divider(),
+                _row('Tổng tiền bán', '${_formatVnd(p.tongTienBan)} đ'),
+                _row('Tiền gốc cần trừ', '${_formatVnd(p.tienGocCanTru)} đ'),
+                _row('Tiền lãi phát sinh', '${_formatVnd(p.tienLaiPhatSinh)} đ'),
+                _row('Tổng khấu trừ', '${_formatVnd(p.tongKhauTruCongNo)} đ'),
+                _row('Thực lĩnh dự kiến', '${_formatVnd(p.tienThucLinh)} đ',
+                    bold: true),
+                _row(
+                  'Dư nợ gốc còn lại',
+                  '${_formatVnd(p.duNoGocConLaiSauChot)} đ',
+                ),
+                _row(
+                  'Khối lượng còn lại',
+                  '${_remainingWeightKg.toStringAsFixed(1)} kg',
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Đây chỉ là kết quả mô phỏng, chưa ghi vào hệ thống.',
+                  style: TextStyle(
+                    color: Colors.orange.shade800,
+                    fontSize: 12,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Đóng'),
+        ),
+        FilledButton.icon(
+          onPressed: _calculate,
+          icon: const Icon(Icons.calculate),
+          label: const Text('Tính thử'),
         ),
       ],
     );

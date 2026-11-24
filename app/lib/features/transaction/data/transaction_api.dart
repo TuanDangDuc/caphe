@@ -56,9 +56,26 @@ class HttpTransactionApi implements TransactionRemoteApi {
   @override
   Future<List<String>> fetchSeasonIds() async {
     final rows = await _getList('$_base/api/mua-vu');
-    return [
+    final ids = [
       for (final row in rows) row['id']?.toString() ?? '',
     ].where((id) => id.isNotEmpty).toList();
+    if (ids.isNotEmpty) return ids;
+    try {
+      final nongHoId = await AuthService.getNongHoId();
+      if (nongHoId != null && nongHoId.isNotEmpty) {
+        final now = DateTime.now();
+        final year = now.month >= 8 ? now.year : now.year - 1;
+        final created = await _post('$_base/api/mua-vu', {
+          'tenMuaVu': 'Vụ $year–${year + 1}',
+          'namCanhTac': year,
+          'trangThai': 'Đang canh tác',
+          'nongHoId': nongHoId,
+        });
+        final createdId = created['id']?.toString() ?? '';
+        if (createdId.isNotEmpty) return [createdId];
+      }
+    } catch (_) {}
+    return const [];
   }
 
   @override

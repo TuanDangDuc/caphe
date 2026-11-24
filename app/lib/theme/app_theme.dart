@@ -44,7 +44,6 @@ ThemeData buildAppTheme() {
       onTertiary: ink,
       outline: graphite,
     ),
-    fontFamily: 'Inter',
   );
 
   return base.copyWith(
@@ -80,12 +79,17 @@ ThemeData buildAppTheme() {
     dialogTheme: const DialogThemeData(
       backgroundColor: surfaceLift,
       surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(16)),
+      ),
+      insetPadding: EdgeInsets.symmetric(horizontal: 28, vertical: 24),
+      actionsPadding: EdgeInsets.fromLTRB(16, 0, 16, 12),
       titleTextStyle: TextStyle(
         color: ink,
-        fontSize: 20,
+        fontSize: 15.5,
         fontWeight: FontWeight.w700,
       ),
-      contentTextStyle: TextStyle(color: muted, fontSize: 14),
+      contentTextStyle: TextStyle(color: muted, fontSize: 12, height: 1.45),
     ),
     bottomSheetTheme: const BottomSheetThemeData(
       backgroundColor: surfaceLift,
@@ -114,9 +118,18 @@ ThemeData buildAppTheme() {
     ),
     snackBarTheme: const SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      backgroundColor: clayDeep,
-      contentTextStyle: TextStyle(color: surfaceLift, fontSize: 13),
-      insetPadding: EdgeInsets.all(16),
+      backgroundColor: Color(0xEB333D29),
+      elevation: 2,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(22)),
+      ),
+      contentTextStyle: TextStyle(
+        color: surfaceLift,
+        fontSize: 11.5,
+        fontWeight: FontWeight.w600,
+        height: 1.3,
+      ),
+      insetPadding: EdgeInsets.symmetric(horizontal: 44, vertical: 10),
     ),
   );
 }

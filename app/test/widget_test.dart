@@ -2,6 +2,7 @@ import 'package:caphe_app/data/app_scope.dart';
 import 'package:caphe_app/data/app_store.dart';
 import 'package:caphe_app/theme/app_theme.dart';
 import 'package:caphe_app/ui/screens/app_shell.dart';
+import 'package:caphe_app/ui/widgets/ui_kit.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -95,7 +96,7 @@ void main() {
     expect(find.text('Xóa khoản phân bón này?'), findsOneWidget);
     expect(find.text('Tổng cả vụ sau xóa'), findsOneWidget);
     await tester.tap(
-      find.widgetWithText(FilledButton, 'Xóa vĩnh viễn khoản chi'),
+      find.widgetWithText(PrimaryAction, 'Xóa vĩnh viễn khoản chi'),
     );
     await tester.pumpAndSettle();
 
@@ -117,7 +118,7 @@ void main() {
 
     await tapVisible(
       tester,
-      find.widgetWithText(FilledButton, 'Ghi nhận thu hoạch'),
+      find.widgetWithText(PrimaryAction, 'Ghi nhận thu hoạch'),
     );
     await tester.enterText(find.byType(TextField).at(0), '1000');
     await tester.enterText(find.byType(TextField).at(1), '23000');
@@ -127,13 +128,14 @@ void main() {
 
     await tapVisible(
       tester,
-      find.widgetWithText(FilledButton, 'Hoàn thành thu hoạch'),
+      find.widgetWithText(PrimaryAction, 'Hoàn thành thu hoạch'),
     );
     expect(find.text('Đã ghi nhận đợt thu hoạch'), findsOneWidget);
 
     await tester.tap(find.byType(Checkbox).first);
     await tester.pumpAndSettle();
-    await tapVisible(tester, find.widgetWithText(FilledButton, 'Về trang chủ'));
+    await tapVisible(
+        tester, find.widgetWithText(PrimaryAction, 'Về trang chủ'));
     expect(find.text('Thu hoạch & phơi sấy'), findsOneWidget);
     expect(find.text('13.480 kg'), findsOneWidget);
   });
@@ -218,7 +220,7 @@ void main() {
 
     await tapVisible(
       tester,
-      find.widgetWithText(FilledButton, 'Đóng vụ và mở vụ mới'),
+      find.widgetWithText(PrimaryAction, 'Đóng vụ và mở vụ mới'),
     );
     expect(find.text('Khép vụ và mở vụ mới?'), findsOneWidget);
 
@@ -232,5 +234,94 @@ void main() {
     // The old season stays available for lookups.
     await tapVisible(tester, find.text('Vụ 2026–2027'));
     expect(find.text('Vụ 2025–2026'), findsWidgets);
+  });
+
+  testWidgets('expense form adapts units by category and supports lump-sum entry',
+      (tester) async {
+    await openApp(tester);
+
+    await tapVisible(tester, find.text('Vườn'));
+    await tapVisible(tester, find.text('Xem sổ chi'));
+    await tapVisible(tester, find.byTooltip('Thêm khoản chi'));
+    expect(find.text('Đơn giá (đồng / kg)'), findsOneWidget);
+
+    // Switch category: Phân bón -> Phun thuốc
+    await tapVisible(tester, find.text('Phân bón'));
+    await tapVisible(tester, find.text('Phun thuốc'));
+    expect(find.text('Đơn giá (đồng / chai)'), findsOneWidget);
+    expect(find.text('Số lượng thuốc'), findsOneWidget);
+
+    // Switch category: Phun thuốc -> Đóng gói
+    await tapVisible(tester, find.text('Phun thuốc'));
+    await tapVisible(tester, find.text('Đóng gói'));
+    expect(find.text('Đơn giá (đồng / bao)'), findsOneWidget);
+    expect(find.text('Số bao / vật tư'), findsOneWidget);
+
+    // Switch category: Đóng gói -> Tưới nước
+    await tapVisible(tester, find.text('Đóng gói'));
+    await tapVisible(tester, find.text('Tưới nước').last);
+    expect(find.text('Đơn giá (đồng / kWh)'), findsOneWidget);
+
+    // Switch category: Tưới nước -> Nhân công
+    await tapVisible(tester, find.text('Tưới nước').first);
+    await tapVisible(tester, find.text('Nhân công'));
+    expect(find.text('Đơn giá (đồng / công)'), findsOneWidget);
+
+    // Switch category: Nhân công -> Sửa chữa, then use lump-sum entry
+    await tapVisible(tester, find.text('Nhân công'));
+    await tapVisible(tester, find.text('Sửa chữa'));
+    expect(find.text('Đơn giá (đồng / lần)'), findsOneWidget);
+
+    await tapVisible(tester, find.text('Nhập thẳng tổng tiền'));
+    expect(find.text('Tổng số tiền chi (đồng)'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).at(0), '1500000');
+    await tester.enterText(find.byType(TextField).at(1), 'Sửa máy bơm');
+    await tester.pumpAndSettle();
+    expect(find.text('1.500.000 đ'), findsOneWidget);
+
+    await tapVisible(tester, find.text('Lưu khoản chi'));
+    expect(find.text('Sổ chi phí'), findsOneWidget);
+    expect(find.text('Chi trọn gói · Sửa máy bơm'), findsOneWidget);
+  });
+
+  testWidgets('farmer can jump to any growth stage, filter ledger by stage, and edit/delete harvests',
+      (tester) async {
+    await openApp(tester);
+
+    // 1. Jump directly to another stage via "Đổi giai đoạn"
+    await tapVisible(tester, find.text('Đổi giai đoạn'));
+    expect(find.text('Chọn giai đoạn hiện tại của vườn'), findsOneWidget);
+    await tapVisible(tester, find.text('Ra bông'));
+    expect(find.text('Giai đoạn hiện tại · 2/9'), findsOneWidget);
+
+    // 2. Tap a stage row in GardenScreen -> ExpenseLedgerScreen opens filtered by that stage
+    await tapVisible(tester, find.text('Vườn'));
+    await tapVisible(tester, find.text('Bón phân lần 1'));
+    expect(find.text('Sổ chi phí'), findsOneWidget);
+    expect(find.text('Giai đoạn: Bón phân lần 1'), findsOneWidget);
+
+    // Clear the stage filter chip
+    await tapVisible(tester, find.text('Giai đoạn: Bón phân lần 1'));
+    expect(find.text('Giai đoạn: Bón phân lần 1'), findsNothing);
+
+    // 3. Tap a harvest batch in HarvestHubScreen to edit/delete
+    await tapVisible(tester, find.byTooltip('Quay lại'));
+    await tapVisible(tester, find.byIcon(Icons.agriculture_outlined));
+    await tapVisible(tester, find.textContaining('4.200 kg tươi'));
+    expect(find.text('Sửa đợt thu hoạch'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).at(0), '4500');
+    await tester.pumpAndSettle();
+    await tapVisible(tester, find.widgetWithText(PrimaryAction, 'Lưu thay đổi'));
+    expect(find.textContaining('4.500 kg tươi'), findsOneWidget);
+
+    // Re-open the same batch and delete it
+    await tapVisible(tester, find.textContaining('4.500 kg tươi'));
+    await tapVisible(tester, find.text('Xóa đợt thu hoạch này'));
+    expect(find.text('Xóa đợt thu hoạch?'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Xóa đợt này'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('4.500 kg tươi'), findsNothing);
   });
 }

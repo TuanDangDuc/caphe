@@ -3,6 +3,7 @@ import '../../../theme/app_theme.dart';
 import '../../../utils/formatters.dart';
 import '../data/transaction_repository.dart';
 import '../models/price_settlement.dart';
+import '../models/weighing_ticket.dart';
 
 class SettlementScreen extends StatefulWidget {
   const SettlementScreen({super.key, required this.isWide});
@@ -14,13 +15,36 @@ class SettlementScreen extends StatefulWidget {
 
 class _SettlementScreenState extends State<SettlementScreen> {
   List<PriceSettlement> get _settlements => transactionRepo.getSettlements();
+  List<WeighingTicket> get _directSales => transactionRepo
+      .getTickets()
+      .where((t) => t.loaiXuLy == 'BAN_NGAY')
+      .toList();
 
-  double get totalRevenue => _settlements.fold(0.0, (sum, s) => sum + s.tongTienBan);
-  double get totalNet => _settlements.fold(0.0, (sum, s) => sum + s.tienThucLinh);
+  double get totalRevenue => transactionRepo.totalRealizedRevenue();
+  double get totalNet =>
+      _settlements.fold(0.0, (sum, s) => sum + s.tienThucLinh) +
+      _directSales.fold(0.0, (sum, t) => sum + t.thanhTien);
+
+  @override
+  void initState() {
+    super.initState();
+    transactionRepo.addListener(_onRepoChanged);
+  }
+
+  @override
+  void dispose() {
+    transactionRepo.removeListener(_onRepoChanged);
+    super.dispose();
+  }
+
+  void _onRepoChanged() {
+    if (mounted) setState(() {});
+  }
 
   @override
   Widget build(BuildContext context) {
     final p = widget.isWide ? 32.0 : 18.0;
+    final hasRecords = _settlements.isNotEmpty || _directSales.isNotEmpty;
     return Scaffold(
       backgroundColor: const Color(0xFFF5F4EF),
       body: ListView(
@@ -33,11 +57,11 @@ class _SettlementScreenState extends State<SettlementScreen> {
             const Text('Phiếu chốt giá',
                 style: TextStyle(color: forest, fontSize: 24, fontWeight: FontWeight.w800)),
             const SizedBox(height: 4),
-            const Text('Lịch sử các phiếu chốt giá đã trừ nợ ứng trước và khấu trừ tồn kho.',
+            const Text('Lịch sử các phiếu chốt giá ký gửi và phiếu bán ngay đã cộng tiền.',
                 style: TextStyle(color: muted, fontSize: 11)),
             const SizedBox(height: 20),
           ],
-          if (_settlements.isNotEmpty) ...[
+          if (hasRecords) ...[
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
@@ -47,7 +71,7 @@ class _SettlementScreenState extends State<SettlementScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Tổng doanh thu đã chốt', style: TextStyle(color: Colors.white70, fontSize: 10)),
+                  const Text('Tổng doanh thu đã bán & chốt', style: TextStyle(color: Colors.white70, fontSize: 10)),
                   const SizedBox(height: 4),
                   Text('${formatCurrency(totalRevenue)} đ',
                       style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800)),
@@ -64,7 +88,8 @@ class _SettlementScreenState extends State<SettlementScreen> {
                           ],
                         ),
                       ),
-                      Text('${_settlements.length} phiếu', style: const TextStyle(color: Colors.white70, fontSize: 10)),
+                      Text('${_settlements.length + _directSales.length} giao dịch',
+                          style: const TextStyle(color: Colors.white70, fontSize: 10)),
                     ],
                   ),
                 ],
@@ -72,9 +97,9 @@ class _SettlementScreenState extends State<SettlementScreen> {
             ),
             const SizedBox(height: 16),
           ],
-          if (_settlements.isEmpty)
+          if (!hasRecords)
             _emptyState()
-          else
+          else ...[
             for (final s in _settlements) ...[
               _SettlementCard(
                 settlement: s,
@@ -85,6 +110,11 @@ class _SettlementScreenState extends State<SettlementScreen> {
               ),
               const SizedBox(height: 10),
             ],
+            for (final t in _directSales) ...[
+              _DirectSaleCard(ticket: t),
+              const SizedBox(height: 10),
+            ],
+          ],
           if (!widget.isWide) const SizedBox(height: 80),
         ],
       ),
@@ -223,6 +253,99 @@ class _SettlementCard extends StatelessWidget {
           Text(label, style: const TextStyle(color: muted, fontSize: 9)),
           const SizedBox(height: 2),
           Text(value, style: const TextStyle(color: ink, fontSize: 12, fontWeight: FontWeight.w700)),
+        ],
+      );
+}
+
+class _DirectSaleCard extends StatelessWidget {
+  const _DirectSaleCard({required this.ticket});
+  final WeighingTicket ticket;
+
+  @override
+  Widget build(BuildContext context) {
+    final d = ticket.ngayCan;
+    final dateStr =
+        '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: surfaceLift,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: graphite),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: softGreen,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(Icons.payments_rounded, color: olive, size: 20),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('#${ticket.id.toUpperCase()}',
+                        style: const TextStyle(
+                            color: ink, fontSize: 12, fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 2),
+                    Text(
+                        '${ticket.tenDaiLy.isEmpty ? 'Bán tại vườn / đại lý' : ticket.tenDaiLy} · $dateStr',
+                        style: const TextStyle(color: muted, fontSize: 10)),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE8F5E9),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: const Text('Bán ngay · đã cộng tiền',
+                    style: TextStyle(
+                        color: statusGreen, fontSize: 9, fontWeight: FontWeight.w700)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          const Divider(color: graphite, height: 1),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: _metric('Thực nhận',
+                    '${ticket.khoiLuongThucNhanKg.toStringAsFixed(1)} kg'),
+              ),
+              Expanded(
+                child: _metric('Đơn giá',
+                    '${formatCurrency(ticket.donGiaGiaoDich)} đ/kg'),
+              ),
+              Expanded(
+                child: _metric('Thành tiền',
+                    '${formatCurrency(ticket.thanhTien)} đ'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _metric(String label, String value) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: const TextStyle(color: muted, fontSize: 9)),
+          const SizedBox(height: 2),
+          Text(value,
+              style: const TextStyle(
+                  color: ink, fontSize: 12, fontWeight: FontWeight.w700)),
         ],
       );
 }

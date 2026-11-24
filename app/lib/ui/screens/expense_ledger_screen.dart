@@ -9,9 +9,16 @@ import '../widgets/ui_kit.dart';
 import 'expense_form_screen.dart';
 
 class ExpenseLedgerScreen extends StatefulWidget {
-  const ExpenseLedgerScreen({super.key, this.showBack = false});
+  const ExpenseLedgerScreen({
+    super.key,
+    this.showBack = false,
+    this.initialCategory,
+    this.initialStage,
+  });
 
   final bool showBack;
+  final String? initialCategory;
+  final String? initialStage;
 
   @override
   State<ExpenseLedgerScreen> createState() => _ExpenseLedgerScreenState();
@@ -19,6 +26,18 @@ class ExpenseLedgerScreen extends StatefulWidget {
 
 class _ExpenseLedgerScreenState extends State<ExpenseLedgerScreen> {
   int filter = 0;
+  String? stageFilter;
+
+  @override
+  void initState() {
+    super.initState();
+    stageFilter = widget.initialStage;
+    final initialCat = widget.initialCategory;
+    if (initialCat != null) {
+      final idx = expenseCategories.indexOf(initialCat);
+      if (idx >= 0) filter = idx + 1;
+    }
+  }
 
   Future<void> _addCategory() async {
     final controller = TextEditingController();
@@ -29,7 +48,9 @@ class _ExpenseLedgerScreenState extends State<ExpenseLedgerScreen> {
         content: TextField(
           controller: controller,
           autofocus: true,
-          textCapitalization: TextCapitalization.sentences,
+          autocorrect: false,
+          smartDashesType: SmartDashesType.disabled,
+          smartQuotesType: SmartQuotesType.disabled,
           decoration: const InputDecoration(hintText: 'Ví dụ: Thuốc diệt cỏ'),
         ),
         actions: [
@@ -55,9 +76,12 @@ class _ExpenseLedgerScreenState extends State<ExpenseLedgerScreen> {
   Widget build(BuildContext context) {
     final store = AppScope.of(context);
     final all = store.expensesFor(store.seasonId);
-    final entries = filter == 0
+    final byCategory = filter == 0
         ? all
         : all.where((e) => e.loai == expenseCategories[filter - 1]).toList();
+    final entries = stageFilter == null
+        ? byCategory
+        : byCategory.where((e) => e.giaiDoan == stageFilter).toList();
     final total = entries.fold<double>(0, (sum, e) => sum + e.soTien);
 
     final grouped = <String, List<KhoanChi>>{};
@@ -65,55 +89,79 @@ class _ExpenseLedgerScreenState extends State<ExpenseLedgerScreen> {
       grouped.putIfAbsent(formatDate(entry.ngay), () => []).add(entry);
     }
 
-    return Material(
-      color: paper,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
-        children: [
-          Row(
-            children: [
-              if (widget.showBack)
-                Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: IconButton(
-                    onPressed: () => Navigator.maybePop(context),
-                    icon:
-                        const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
-                    tooltip: 'Quay lại',
-                  ),
-                ),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Sổ chi phí',
-                      style: TextStyle(
-                        fontSize: 21,
-                        fontWeight: FontWeight.w700,
-                        color: ink,
-                        letterSpacing: -0.3,
+    return Scaffold(
+      backgroundColor: paper,
+      body: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+              child: Row(
+                children: [
+                  if (widget.showBack)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 10),
+                      child: Tooltip(
+                        message: 'Quay lại',
+                        child: Material(
+                          color: surfaceLift,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(11),
+                            side:
+                                BorderSide(color: ink.withValues(alpha: 0.12)),
+                          ),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(11),
+                            onTap: () => Navigator.maybePop(context),
+                            child: const SizedBox(
+                              width: 38,
+                              height: 38,
+                              child: Icon(
+                                Icons.arrow_back_ios_new_rounded,
+                                size: 17,
+                                color: ink,
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
                     ),
-                    Text(
-                      '${store.season.ten} · ${all.length} khoản',
-                      style: const TextStyle(fontSize: 11, color: muted),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Sổ chi phí',
+                          style: TextStyle(
+                            fontSize: 21,
+                            fontWeight: FontWeight.w700,
+                            color: ink,
+                            letterSpacing: -0.3,
+                          ),
+                        ),
+                        Text(
+                          '${store.season.ten} · ${all.length} khoản',
+                          style: const TextStyle(fontSize: 11, color: muted),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                  IconButton(
+                    tooltip: 'Thêm khoản chi',
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                          builder: (_) => const ExpenseFormScreen()),
+                    ),
+                    icon: const Icon(Icons.add_circle_outline_rounded,
+                        size: 24, color: clayDeep),
+                  ),
+                ],
               ),
-              IconButton(
-                tooltip: 'Thêm khoản chi',
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                      builder: (_) => const ExpenseFormScreen()),
-                ),
-                icon: const Icon(Icons.add_circle_outline_rounded,
-                    size: 24, color: clayDeep),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
+            ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
+                children: [
           const SeasonSwitcher(),
           const SizedBox(height: 14),
           Container(
@@ -170,10 +218,10 @@ class _ExpenseLedgerScreenState extends State<ExpenseLedgerScreen> {
           const SizedBox(height: 14),
           Row(
             children: [
-              Expanded(
+              const Expanded(
                 child: Text(
                   'Lọc theo hạng mục',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
                     color: muted,
@@ -199,6 +247,46 @@ class _ExpenseLedgerScreenState extends State<ExpenseLedgerScreen> {
             index: filter,
             onChanged: (value) => setState(() => filter = value),
           ),
+          if (stageFilter != null) ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(20),
+                onTap: () => setState(() => stageFilter = null),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: claySoft,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: clay.withValues(alpha: 0.45)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.filter_alt_outlined,
+                          size: 13, color: clayDeep),
+                      const SizedBox(width: 4),
+                      Text(
+                        'Giai đoạn: $stageFilter',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: clayDeep,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      const Icon(Icons.close_rounded,
+                          size: 14, color: clayDeep),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
           const SizedBox(height: 14),
           if (grouped.isEmpty)
             const SurfaceCard(
@@ -250,7 +338,11 @@ class _ExpenseLedgerScreenState extends State<ExpenseLedgerScreen> {
                   builder: (_) => const ExpenseFormScreen()),
             ),
           ),
-        ],
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -309,6 +401,16 @@ class _ExpenseRow extends StatelessWidget {
     'Vật tư khác': Icons.category_rounded,
   };
 
+  String _subtitle(KhoanChi entry) {
+    final note = entry.ghiChu.trim();
+    if (entry.donVi == 'trọn gói') {
+      return note.isNotEmpty ? 'Chi trọn gói · $note' : 'Chi trọn gói';
+    }
+    final base =
+        '${formatKg(entry.soLuong)} ${entry.donVi} · ${formatDong(entry.donGia)}/${entry.donVi}';
+    return note.isNotEmpty ? '$base · $note' : base;
+  }
+
   @override
   Widget build(BuildContext context) {
     return InkWell(
@@ -349,7 +451,7 @@ class _ExpenseRow extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    '${formatKg(entry.soLuong)} ${entry.donVi} · ${formatDong(entry.donGia)}/${entry.donVi}',
+                    _subtitle(entry),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 10, color: muted),

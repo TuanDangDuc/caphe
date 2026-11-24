@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../../features/auth/auth_service.dart';
@@ -12,31 +11,6 @@ abstract class FarmSnapshotApi {
   Future<Map<String, dynamic>?> download(String farmId);
 
   Future<void> upload(String farmId, Map<String, dynamic> snapshot);
-}
-
-/// Bản mock: hành xử như một máy chủ lưu trữ trong bộ nhớ.
-/// Dùng khi chưa cấu hình backend để luồng sao lưu vẫn chạy được.
-class MockFarmSnapshotApi implements FarmSnapshotApi {
-  MockFarmSnapshotApi({Map<String, Map<String, dynamic>>? seed}) {
-    if (seed != null) _server.addAll(seed);
-  }
-
-  static final Map<String, Map<String, dynamic>> _server =
-      <String, Map<String, dynamic>>{};
-
-  @override
-  Future<Map<String, dynamic>?> download(String farmId) async {
-    await Future<void>.delayed(const Duration(milliseconds: 180));
-    final snapshot = _server[farmId];
-    if (snapshot == null) return null;
-    return Map<String, dynamic>.from(snapshot);
-  }
-
-  @override
-  Future<void> upload(String farmId, Map<String, dynamic> snapshot) async {
-    await Future<void>.delayed(const Duration(milliseconds: 120));
-    _server[farmId] = Map<String, dynamic>.from(snapshot);
-  }
 }
 
 /// Gọi backend Spring Boot thật:
@@ -88,6 +62,3 @@ FarmSnapshotApi defaultFarmSnapshotApi() {
 
 /// Không dùng trực tiếp, chỉ để tránh cảnh báo biến không dùng khi build web.
 bool get isSyncBackendConfigured => ApiConfig.hasOverride;
-
-@visibleForTesting
-void resetMockServer() => MockFarmSnapshotApi._server.clear();

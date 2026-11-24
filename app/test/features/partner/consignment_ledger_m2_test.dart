@@ -230,4 +230,91 @@ void main() {
     expect(find.text('110.000 đ/kg'), findsOneWidget);
     expect(find.text('Cà đặc sản'), findsOneWidget);
   });
+
+  testWidgets(
+      'Mô phỏng chốt giá (Chốt giá thử) tính trừ ẩm Kett II, tạp chất, trừ nợ và đóng không lỗi',
+      (tester) async {
+    tester.view.physicalSize = const Size(500, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final fakeApi = FakePartnerApiService(
+      dealers: [dummyDealer],
+      seasons: [dummySeason],
+      loans: [
+        AdvanceLoan(
+          id: 'loan-sim-1',
+          daiLyId: 'dealer-uuid-1',
+          tenDaiLy: 'Đại lý Thắng Lợi',
+          loaiUng: 'Tiền mặt',
+          soTienGoc: 10000000,
+          laiSuatThoaThuan: 0.0,
+          ngayUng: DateTime.now().subtract(const Duration(days: 30)),
+          duNoConLai: 10000000,
+        ),
+      ],
+      consignments: [
+        {
+          'id': 'PC-SIM-1',
+          'daiLyId': 'dealer-uuid-1',
+          'muaVuId': 'season-uuid-1',
+          'khoiLuongThucNhanKg': 1000.0,
+          'donGiaGiaoDich': 100000.0,
+          'thanhTien': 100000000.0,
+          'loaiXuLy': 'KY_GUI',
+        },
+      ],
+    );
+
+    await tester.pumpWidget(
+      AppScope(
+        store: AppStore.empty(),
+        child: MaterialApp(
+          theme: buildAppTheme(),
+          home: Scaffold(
+            body: ConsignmentLedgerScreen(
+              isWide: false,
+              api: fakeApi,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Chốt giá thử'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Mô phỏng chốt giá'), findsOneWidget);
+
+    final dialogFields = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.byType(TextField),
+    );
+    // Order inside dialog: 0=weight, 1=moisture, 2=impurity, 3=price
+    expect(dialogFields, findsNWidgets(4));
+    await tester.enterText(dialogFields.at(1), '18');
+    await tester.enterText(dialogFields.at(2), '2');
+    await tester.enterText(dialogFields.at(3), '100000');
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Tính thử'));
+    await tester.pumpAndSettle();
+
+    // 1000kg @ 18% moisture -> Kett II 3.67% = 36.7 kg; 2% impurity -> 1.0% = 10.0 kg
+    // Net weight = 1000 - 46.7 = 953.3 kg -> 95.330.000 đ - 10.000.000 đ = 85.330.000 đ
+    expect(find.textContaining('Trừ ẩm Kett II (3.67%)'), findsOneWidget);
+    expect(find.text('−36.7 kg'), findsOneWidget);
+    expect(find.textContaining('Trừ tạp chất (1.0%)'), findsOneWidget);
+    expect(find.text('−10.0 kg'), findsOneWidget);
+    expect(find.text('953.3 kg'), findsOneWidget);
+    expect(find.text('95.330.000 đ'), findsOneWidget);
+    expect(find.text('85.330.000 đ'), findsOneWidget);
+
+    await tester.tap(find.text('Đóng'));
+    await tester.pumpAndSettle();
+    expect(find.text('Mô phỏng chốt giá'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 }

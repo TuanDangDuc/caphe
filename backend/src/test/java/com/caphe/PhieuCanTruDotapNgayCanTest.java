@@ -1,19 +1,26 @@
 package com.caphe;
 
+import com.caphe.config.NongHoUserDetails;
 import com.caphe.dto.PhieuCanTruDotapRequest;
 import com.caphe.dto.PhieuCanTruDotapResponse;
 import com.caphe.entity.MuaVu;
+import com.caphe.entity.NongHo;
 import com.caphe.entity.SoDaiLyKyGui;
 import com.caphe.repository.DaiLyKyGuiRepository;
 import com.caphe.repository.MuaVuRepository;
+import com.caphe.repository.NongHoRepository;
 import com.caphe.service.PhieuCanTruDotapService;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.math.BigDecimal;
-import java.time.LocalDate;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -25,15 +32,55 @@ class PhieuCanTruDotapNgayCanTest {
     private PhieuCanTruDotapService service;
 
     @Autowired
+    private NongHoRepository nongHoRepository;
+
+    @Autowired
     private MuaVuRepository muaVuRepository;
 
     @Autowired
     private DaiLyKyGuiRepository daiLyKyGuiRepository;
 
+    private MuaVu muaVu;
+    private SoDaiLyKyGui daiLy;
+
+    @BeforeEach
+    void setUp() {
+        NongHo farmer = nongHoRepository.save(NongHo.builder()
+                .hoTen("Nông Hộ Test Ngày Cân")
+                .soDienThoai("+84909887766")
+                .khuVuc("Đắk Lắk")
+                .build());
+
+        NongHoUserDetails userDetails = new NongHoUserDetails(
+                farmer.getId(),
+                farmer.getSoDienThoai(),
+                List.of());
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities()));
+
+        muaVu = muaVuRepository.save(MuaVu.builder()
+                .nongHo(farmer)
+                .tenMuaVu("Vụ 2026–2027")
+                .namCanhTac(2026)
+                .trangThai("Đang thu hoạch")
+                .build());
+
+        daiLy = daiLyKyGuiRepository.save(SoDaiLyKyGui.builder()
+                .nongHo(farmer)
+                .tenDaiLy("Đại lý Test Ngày Cân")
+                .soDienThoai("0909887766")
+                .tongTonKhoNguyenKg(BigDecimal.ZERO)
+                .trangThaiSo("Đang hoạt động")
+                .build());
+    }
+
+    @AfterEach
+    void tearDown() {
+        SecurityContextHolder.clearContext();
+    }
+
     @Test
     void testCreateWithExplicitNgayCan() {
-        MuaVu muaVu = muaVuRepository.findAll().get(0);
-        SoDaiLyKyGui daiLy = daiLyKyGuiRepository.findAll().get(0);
         LocalDate testDate = LocalDate.of(2026, 11, 14);
 
         PhieuCanTruDotapRequest request = new PhieuCanTruDotapRequest(
@@ -66,9 +113,6 @@ class PhieuCanTruDotapNgayCanTest {
 
     @Test
     void testCreateWithNullNgayCanDefaultsToNow() {
-        MuaVu muaVu = muaVuRepository.findAll().get(0);
-        SoDaiLyKyGui daiLy = daiLyKyGuiRepository.findAll().get(0);
-
         PhieuCanTruDotapRequest request = new PhieuCanTruDotapRequest(
                 BigDecimal.valueOf(1000),
                 BigDecimal.ZERO,

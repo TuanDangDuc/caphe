@@ -12,7 +12,7 @@ class PriceBoard extends StatefulWidget {
   const PriceBoard({
     super.key,
     this.title = 'Giá cà phê hôm nay',
-    this.limit = 3,
+    this.limit = 6,
     this.showOpenAll = true,
     this.onPickPrice,
   });
@@ -193,7 +193,11 @@ class _QuoteRow extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    '${quote?.region ?? 'Đắk Lắk'} · cập nhật ${formatClock(source.updatedAt)}',
+                    quote == null
+                        ? 'Đắk Lắk · cập nhật ${formatClock(source.updatedAt)}'
+                        : '${quote.region} · TC ${formatVnd(quote.effectiveReferencePrice)} · ${formatSignedVnd(quote.effectiveChangeAmount)} đ',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 9.5, color: muted),
                   ),
                 ],

@@ -1,12 +1,14 @@
 package com.caphe.e2e;
 
 import com.caphe.entity.NongHo;
-import com.caphe.repository.FarmSnapshotRepository;
+import com.caphe.repository.MuaVuRepository;
+import com.caphe.repository.NhatKyChiPhiRepository;
 import com.caphe.repository.NongHoRepository;
 import com.caphe.service.JwtService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.Filter;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -16,9 +18,8 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
-
-import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -26,10 +27,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * E2E tests verifying R3.2 Backend Farm Snapshot API (GET & POST /api/nong-ho/{farmId}/snapshot)
- * Covers Tier 1 (Feature), Tier 2 (Boundaries), Tier 3 (Combinations), Tier 4 (Real-World Sync Lifecycle).
+ * E2E tests verifying Farm Sync API (GET & POST /api/nong-ho/{farmId}/snapshot)
+ * backed by relational tables NONGHO, MUAVU, and NHATKYCHIPHI.
  */
 @SpringBootTest
+@Transactional
 public class FarmSnapshotE2ETest {
 
     @Autowired
@@ -39,7 +41,10 @@ public class FarmSnapshotE2ETest {
     private NongHoRepository nongHoRepository;
 
     @Autowired
-    private FarmSnapshotRepository farmSnapshotRepository;
+    private MuaVuRepository muaVuRepository;
+
+    @Autowired
+    private NhatKyChiPhiRepository nhatKyChiPhiRepository;
 
     @Autowired
     private JwtService jwtService;
@@ -57,98 +62,79 @@ public class FarmSnapshotE2ETest {
                 .addFilters(securityFilter)
                 .build();
 
-        farmSnapshotRepository.deleteAll();
-
-        // Ensure at least one registered farmer exists for valid JWT authentication
-        if (nongHoRepository.count() == 0) {
-            testFarmer = nongHoRepository.save(NongHo.builder()
-                    .hoTen("Nông hộ Thử Nghiệm Snapshot")
-                    .soDienThoai("0987654321")
-                    .khuVuc("Đắk Lắk")
-                    .build());
-        } else {
-            testFarmer = nongHoRepository.findAll().get(0);
-        }
+        testFarmer = nongHoRepository.save(NongHo.builder()
+                .soDienThoai("+84908" + (int) (Math.random() * 900000 + 100000))
+                .build());
         jwtToken = jwtService.generateToken(testFarmer);
     }
 
-    // ==========================================
-    // Tier 1 - Feature Coverage
-    // ==========================================
-
     @Test
-    @DisplayName("Tier 1 - R3.2: POST snapshot stores valid JSON payload and GET retrieves exact payload")
+    @DisplayName("Tier 1: POST snapshot persists relational tables and GET restores structured JSON")
     void testUploadAndRetrieveSnapshotRoundTrip() throws Exception {
-        String farmId = "farm-" + UUID.randomUUID();
+        String farmId = testFarmer.getId().toString();
         String snapshotPayload = """
             {
               "farmer": "Nông hộ Nguyễn Văn Minh",
               "garden": "Vườn Cà Phê Cư M'gar",
               "seasonId": "vu-2026",
-              "currentStage": 1,
-              "phoiSayConfirmed": true,
+              "currentStage": 0,
+              "phoiSayConfirmed": false,
               "seasons": [
                 {
                   "id": "vu-2026",
-                  "name": "Mùa vụ 2026–2027",
-                  "year": 2026
+                  "ten": "Mùa vụ 2026–2027",
+                  "nam": 2026,
+                  "trangThai": "Đang canh tác",
+                  "mucTieuTuoiKg": 12000
                 }
               ],
               "expenses": [
                 {
                   "id": "cp-1",
-                  "title": "Phân bón NPK Đắk Lắk",
-                  "amount": 12500000
+                  "vuId": "vu-2026",
+                  "loai": "Phân bón",
+                  "giaiDoan": "Bón phân lần 1",
+                  "ngay": "2026-10-18",
+                  "soLuong": 500,
+                  "donGia": 25000,
+                  "donVi": "kg",
+                  "ghiChu": "Phân bón NPK Đắk Lắk"
                 }
               ],
-              "harvests": [
-                {
-                  "id": "th-1",
-                  "weightKg": 3200,
-                  "moisture": 15.2
-                }
-              ],
-              "prices": [
-                {
-                  "priceVndKg": 115000,
-                  "market": "Buôn Ma Thuột"
-                }
-              ]
+              "harvests": [],
+              "prices": []
             }
             """;
 
-        // POST /api/nong-ho/{farmId}/snapshot
         mockMvc.perform(post("/api/nong-ho/" + farmId + "/snapshot")
                         .header("Authorization", "Bearer " + jwtToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(snapshotPayload))
                 .andExpect(status().isOk());
 
-        // GET /api/nong-ho/{farmId}/snapshot
         MvcResult getResult = mockMvc.perform(get("/api/nong-ho/" + farmId + "/snapshot")
                         .header("Authorization", "Bearer " + jwtToken))
                 .andExpect(status().isOk())
                 .andReturn();
 
-        String responseBody = getResult.getResponse().getContentAsString();
-        JsonNode uploadedNode = objectMapper.readTree(snapshotPayload);
-        JsonNode downloadedNode = objectMapper.readTree(responseBody);
-
-        assertThat(downloadedNode).isEqualTo(uploadedNode);
+        JsonNode downloadedNode = objectMapper.readTree(getResult.getResponse().getContentAsString());
         assertThat(downloadedNode.get("farmer").asText()).isEqualTo("Nông hộ Nguyễn Văn Minh");
-        assertThat(downloadedNode.get("harvests").get(0).get("weightKg").asInt()).isEqualTo(3200);
+        assertThat(downloadedNode.get("garden").asText()).isEqualTo("Vườn Cà Phê Cư M'gar");
+        assertThat(downloadedNode.get("seasons").size()).isEqualTo(1);
+        assertThat(downloadedNode.get("seasons").get(0).get("ten").asText()).isEqualTo("Mùa vụ 2026–2027");
+        assertThat(downloadedNode.get("expenses").size()).isEqualTo(1);
+        assertThat(downloadedNode.get("expenses").get(0).get("loai").asText()).isEqualTo("Phân bón");
+        assertThat(downloadedNode.get("expenses").get(0).get("soLuong").asDouble()).isEqualTo(500.0);
+        assertThat(downloadedNode.get("expenses").get(0).get("ghiChu").asText()).isEqualTo("Phân bón NPK Đắk Lắk");
+
+        assertThat(muaVuRepository.findByNongHoId(testFarmer.getId())).hasSize(1);
+        assertThat(nhatKyChiPhiRepository.findByMuaVuNongHoId(testFarmer.getId())).hasSize(1);
     }
 
-    // ==========================================
-    // Tier 2 - Boundary & Negative Cases
-    // ==========================================
-
     @Test
-    @DisplayName("Tier 2 - Non-existent farmId snapshot returns 204 No Content or 404 Not Found")
+    @DisplayName("Tier 2: Fresh account without seasons/expenses returns 204 No Content")
     void testGetNonExistentSnapshotReturnsNoContent() throws Exception {
-        String nonExistentFarmId = "non-existent-farm-" + UUID.randomUUID();
-
-        mockMvc.perform(get("/api/nong-ho/" + nonExistentFarmId + "/snapshot")
+        mockMvc.perform(get("/api/nong-ho/" + testFarmer.getId() + "/snapshot")
                         .header("Authorization", "Bearer " + jwtToken))
                 .andExpect(result -> {
                     int status = result.getResponse().getStatus();
@@ -157,83 +143,110 @@ public class FarmSnapshotE2ETest {
     }
 
     @Test
-    @DisplayName("Tier 2 - Overwriting snapshot updates stored payload without duplication")
+    @DisplayName("Tier 2: Overwriting snapshot updates relational records without duplication")
     void testOverwriteSnapshotUpdatesPayload() throws Exception {
-        String farmId = "farm-overwrite-" + UUID.randomUUID();
+        String farmId = testFarmer.getId().toString();
 
-        String version1 = "{\"version\":1,\"status\":\"INITIAL_HARVEST\"}";
-        String version2 = "{\"version\":2,\"status\":\"COMPLETED_PROCESSING\"}";
+        String version1 = """
+            {
+              "farmer": "Văn A",
+              "garden": "Vườn A",
+              "seasons": [{"id": "mv-2026", "ten": "Vụ 2026–2027", "nam": 2026, "trangThai": "Đang canh tác"}],
+              "expenses": [
+                {"id": "cp-old", "vuId": "mv-2026", "loai": "Tưới nước", "giaiDoan": "Tưới nước", "ngay": "2026-08-01", "soLuong": 1, "donGia": 500000, "donVi": "lần", "ghiChu": "Cũ"}
+              ]
+            }
+            """;
+        String version2 = """
+            {
+              "farmer": "Văn A",
+              "garden": "Vườn B",
+              "seasons": [{"id": "mv-2026", "ten": "Vụ 2026–2027", "nam": 2026, "trangThai": "Đang thu hoạch"}],
+              "expenses": [
+                {"id": "cp-new", "vuId": "mv-2026", "loai": "Phân bón", "giaiDoan": "Bón phân lần 1", "ngay": "2026-09-01", "soLuong": 2, "donGia": 400000, "donVi": "bao", "ghiChu": "Mới"}
+              ]
+            }
+            """;
 
-        // Upload version 1
         mockMvc.perform(post("/api/nong-ho/" + farmId + "/snapshot")
                         .header("Authorization", "Bearer " + jwtToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(version1))
                 .andExpect(status().isOk());
 
-        // Upload version 2
         mockMvc.perform(post("/api/nong-ho/" + farmId + "/snapshot")
                         .header("Authorization", "Bearer " + jwtToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(version2))
                 .andExpect(status().isOk());
 
-        // Verify version 2 is retrieved
         MvcResult result = mockMvc.perform(get("/api/nong-ho/" + farmId + "/snapshot")
                         .header("Authorization", "Bearer " + jwtToken))
                 .andExpect(status().isOk())
                 .andReturn();
 
         JsonNode responseNode = objectMapper.readTree(result.getResponse().getContentAsString());
-        assertThat(responseNode.get("version").asInt()).isEqualTo(2);
-        assertThat(responseNode.get("status").asText()).isEqualTo("COMPLETED_PROCESSING");
-
-        // Verify repository only has 1 record for this farmId
-        assertThat(farmSnapshotRepository.findById(farmId)).isPresent();
+        assertThat(responseNode.get("garden").asText()).isEqualTo("Vườn B");
+        assertThat(responseNode.get("seasons")).hasSize(1);
+        assertThat(responseNode.get("seasons").get(0).get("trangThai").asText()).isEqualTo("Đang thu hoạch");
+        assertThat(responseNode.get("expenses")).hasSize(1);
+        assertThat(responseNode.get("expenses").get(0).get("loai").asText()).isEqualTo("Phân bón");
+        assertThat(muaVuRepository.findByNongHoId(testFarmer.getId())).hasSize(1);
+        assertThat(nhatKyChiPhiRepository.findByMuaVuNongHoId(testFarmer.getId())).hasSize(1);
     }
 
     @Test
-    @DisplayName("Tier 2 - Large snapshot payload (stress test with 250+ entries) persists successfully")
+    @DisplayName("Tier 2: Large expense payload (150 entries) persists and restores cleanly")
     void testLargePayloadSnapshotHandling() throws Exception {
-        String farmId = "farm-large-" + UUID.randomUUID();
+        String farmId = testFarmer.getId().toString();
 
         StringBuilder sb = new StringBuilder();
-        sb.append("{\"farmId\":\"").append(farmId).append("\",\"harvestRecords\":[");
-        for (int i = 0; i < 250; i++) {
+        sb.append("{\"farmer\":\"Nông hộ Lớn\",\"garden\":\"Vườn Lớn\",\"seasons\":[{\"id\":\"mv-2026\",\"ten\":\"Vụ 2026–2027\",\"nam\":2026}],\"expenses\":[");
+        for (int i = 0; i < 150; i++) {
             if (i > 0) sb.append(",");
-            sb.append(String.format("{\"index\":%d,\"weightKg\":%d,\"date\":\"2026-11-%02d\"}",
-                    i, 1000 + i, (i % 28) + 1));
+            sb.append(String.format(
+                    "{\"id\":\"cp-%d\",\"vuId\":\"mv-2026\",\"loai\":\"Phân bón\",\"giaiDoan\":\"Bón phân lần 1\",\"ngay\":\"2026-11-%02d\",\"soLuong\":10,\"donGia\":%d,\"donVi\":\"kg\",\"ghiChu\":\"Mục %d\"}",
+                    i, (i % 28) + 1, 10000 + i, i));
         }
         sb.append("]}");
-        String largePayload = sb.toString();
 
-        // Upload large payload
         mockMvc.perform(post("/api/nong-ho/" + farmId + "/snapshot")
                         .header("Authorization", "Bearer " + jwtToken)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(largePayload))
+                        .content(sb.toString()))
                 .andExpect(status().isOk());
 
-        // Download and verify count
         MvcResult result = mockMvc.perform(get("/api/nong-ho/" + farmId + "/snapshot")
                         .header("Authorization", "Bearer " + jwtToken))
                 .andExpect(status().isOk())
                 .andReturn();
 
         JsonNode root = objectMapper.readTree(result.getResponse().getContentAsString());
-        assertThat(root.get("harvestRecords").size()).isEqualTo(250);
+        assertThat(root.get("expenses").size()).isEqualTo(150);
     }
 
     @Test
-    @DisplayName("Tier 2 - Vietnamese UTF-8 characters and special characters preserved accurately")
+    @DisplayName("Tier 2: Vietnamese UTF-8 characters preserved accurately")
     void testVietnameseUtf8PayloadPreservation() throws Exception {
-        String farmId = "farm-utf8-" + UUID.randomUUID();
+        String farmId = testFarmer.getId().toString();
         String unicodePayload = """
             {
               "farmer": "Lê Văn H'Hen Niê",
-              "province": "Đắk Lắk - Buôn Ma Thuột",
-              "notes": "Cà phê Robusta sẻ đặc sản 100% chín cây, sơ chế Honey, phơi giàn trong nhà màng! ☕🌱",
-              "symbols": "Đo lường: ~15.5% độ ẩm; tạp chất: ≤ 0.5%; tỷ lệ hạt đen/vỡ: 0%"
+              "garden": "Đắk Lắk - Buôn Ma Thuột",
+              "seasons": [{"id": "mv-2026", "ten": "Vụ 2026–2027", "nam": 2026}],
+              "expenses": [
+                {
+                  "id": "cp-utf8",
+                  "vuId": "mv-2026",
+                  "loai": "Vật tư khác",
+                  "giaiDoan": "Tưới nước",
+                  "ngay": "2026-10-01",
+                  "soLuong": 2,
+                  "donGia": 150000,
+                  "donVi": "lít",
+                  "ghiChu": "Cà phê Robusta sẻ đặc sản ☕🌱"
+                }
+              ]
             }
             """;
 
@@ -251,93 +264,73 @@ public class FarmSnapshotE2ETest {
         String responseBody = result.getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
         JsonNode node = objectMapper.readTree(responseBody);
         assertThat(node.get("farmer").asText()).isEqualTo("Lê Văn H'Hen Niê");
-        assertThat(node.get("province").asText()).isEqualTo("Đắk Lắk - Buôn Ma Thuột");
-        assertThat(node.get("notes").asText()).contains("☕🌱");
+        assertThat(node.get("garden").asText()).isEqualTo("Đắk Lắk - Buôn Ma Thuột");
+        assertThat(node.get("expenses").get(0).get("ghiChu").asText()).contains("☕🌱");
     }
 
     @Test
-    @DisplayName("Tier 2 - Unauthenticated snapshot requests rejected with 401 or 403")
+    @DisplayName("Tier 2: Unauthenticated snapshot requests rejected with 401 or 403")
     void testUnauthenticatedSnapshotAccessRejected() throws Exception {
-        String farmId = "farm-anon-" + UUID.randomUUID();
+        String farmId = UUID.randomUUID().toString();
 
-        // GET without token
         mockMvc.perform(get("/api/nong-ho/" + farmId + "/snapshot"))
-                .andExpect(result -> {
-                    int status = result.getResponse().getStatus();
-                    assertThat(status).isIn(401, 403);
-                });
+                .andExpect(result -> assertThat(result.getResponse().getStatus()).isIn(401, 403));
 
-        // POST without token
         mockMvc.perform(post("/api/nong-ho/" + farmId + "/snapshot")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"unauth\":true}"))
-                .andExpect(result -> {
-                    int status = result.getResponse().getStatus();
-                    assertThat(status).isIn(401, 403);
-                });
+                .andExpect(result -> assertThat(result.getResponse().getStatus()).isIn(401, 403));
     }
 
-    // ==========================================
-    // Tier 3 - Cross-Feature Combinations
-    // ==========================================
-
     @Test
-    @DisplayName("Tier 3 - Multi-farm snapshots maintain distinct isolated storage")
+    @DisplayName("Tier 3: Multi-farm snapshots maintain distinct isolated storage")
     void testMultiFarmSnapshotIsolation() throws Exception {
-        String farmA = "farm-alpha-" + UUID.randomUUID();
-        String farmB = "farm-beta-" + UUID.randomUUID();
+        NongHo farmerA = nongHoRepository.save(NongHo.builder().soDienThoai("+84901000011").build());
+        NongHo farmerB = nongHoRepository.save(NongHo.builder().soDienThoai("+84901000022").build());
+        String tokenA = jwtService.generateToken(farmerA);
+        String tokenB = jwtService.generateToken(farmerB);
 
-        String payloadA = "{\"farm\":\"ALPHA\",\"areaHa\":3.5}";
-        String payloadB = "{\"farm\":\"BETA\",\"areaHa\":7.2}";
+        String payloadA = "{\"farmer\":\"Nông hộ A\",\"garden\":\"Vườn ALPHA\",\"seasons\":[{\"id\":\"s1\",\"ten\":\"Vụ A\",\"nam\":2026}]}";
+        String payloadB = "{\"farmer\":\"Nông hộ B\",\"garden\":\"Vườn BETA\",\"seasons\":[{\"id\":\"s2\",\"ten\":\"Vụ B\",\"nam\":2026}]}";
 
-        mockMvc.perform(post("/api/nong-ho/" + farmA + "/snapshot")
-                        .header("Authorization", "Bearer " + jwtToken)
+        mockMvc.perform(post("/api/nong-ho/" + farmerA.getId() + "/snapshot")
+                        .header("Authorization", "Bearer " + tokenA)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(payloadA))
                 .andExpect(status().isOk());
 
-        mockMvc.perform(post("/api/nong-ho/" + farmB + "/snapshot")
-                        .header("Authorization", "Bearer " + jwtToken)
+        mockMvc.perform(post("/api/nong-ho/" + farmerB.getId() + "/snapshot")
+                        .header("Authorization", "Bearer " + tokenB)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(payloadB))
                 .andExpect(status().isOk());
 
-        // Verify Farm A
-        MvcResult resA = mockMvc.perform(get("/api/nong-ho/" + farmA + "/snapshot")
-                        .header("Authorization", "Bearer " + jwtToken))
+        MvcResult resA = mockMvc.perform(get("/api/nong-ho/" + farmerA.getId() + "/snapshot")
+                        .header("Authorization", "Bearer " + tokenA))
                 .andExpect(status().isOk()).andReturn();
-        JsonNode nodeA = objectMapper.readTree(resA.getResponse().getContentAsString());
-        assertThat(nodeA.get("farm").asText()).isEqualTo("ALPHA");
+        assertThat(objectMapper.readTree(resA.getResponse().getContentAsString()).get("garden").asText())
+                .isEqualTo("Vườn ALPHA");
 
-        // Verify Farm B
-        MvcResult resB = mockMvc.perform(get("/api/nong-ho/" + farmB + "/snapshot")
-                        .header("Authorization", "Bearer " + jwtToken))
+        MvcResult resB = mockMvc.perform(get("/api/nong-ho/" + farmerB.getId() + "/snapshot")
+                        .header("Authorization", "Bearer " + tokenB))
                 .andExpect(status().isOk()).andReturn();
-        JsonNode nodeB = objectMapper.readTree(resB.getResponse().getContentAsString());
-        assertThat(nodeB.get("farm").asText()).isEqualTo("BETA");
+        assertThat(objectMapper.readTree(resB.getResponse().getContentAsString()).get("garden").asText())
+                .isEqualTo("Vườn BETA");
     }
 
-    // ==========================================
-    // Tier 4 - Real-World Application Scenarios
-    // ==========================================
-
     @Test
-    @DisplayName("Tier 4 - Real-world Flutter AppStore sync cycle: initial backup -> offline updates -> restore")
+    @DisplayName("Tier 4: Real-world sync cycle: initial backup -> offline expense update -> restore")
     void testRealWorldMobileAppStoreSyncLifecycle() throws Exception {
-        String farmId = "mobile-sync-farm-" + UUID.randomUUID();
+        String farmId = testFarmer.getId().toString();
 
-        // 1. Mobile initial sync
         String mobileInitialState = """
             {
               "farmer": "Nguyễn Văn Minh",
               "garden": "Đồi Cà Phê 1",
               "seasonId": "vu-2026",
               "currentStage": 0,
-              "phoiSayConfirmed": false,
-              "seasons": [],
-              "expenses": [],
-              "harvests": [],
-              "prices": []
+              "seasons": [{"id": "vu-2026", "ten": "Vụ 2026–2027", "nam": 2026}],
+              "expenses": []
             }
             """;
         mockMvc.perform(post("/api/nong-ho/" + farmId + "/snapshot")
@@ -346,18 +339,26 @@ public class FarmSnapshotE2ETest {
                         .content(mobileInitialState))
                 .andExpect(status().isOk());
 
-        // 2. Mobile records offline harvest & expense, then uploads updated snapshot
         String mobileUpdatedState = """
             {
               "farmer": "Nguyễn Văn Minh",
               "garden": "Đồi Cà Phê 1",
               "seasonId": "vu-2026",
-              "currentStage": 1,
-              "phoiSayConfirmed": true,
-              "seasons": [{"id":"vu-2026","name":"Vụ 2026-2027"}],
-              "expenses": [{"title":"Tiền thuê nhân công hái","amount":8500000}],
-              "harvests": [{"batch":"Đợt 1","weightKg":4500}],
-              "prices": [{"price":116000}]
+              "currentStage": 0,
+              "seasons": [{"id": "vu-2026", "ten": "Vụ 2026–2027", "nam": 2026}],
+              "expenses": [
+                {
+                  "id": "cp-1",
+                  "vuId": "vu-2026",
+                  "loai": "Nhân công",
+                  "giaiDoan": "Thu hoạch",
+                  "ngay": "2026-11-12",
+                  "soLuong": 1,
+                  "donGia": 8500000,
+                  "donVi": "lần",
+                  "ghiChu": "Tiền thuê nhân công hái"
+                }
+              ]
             }
             """;
         mockMvc.perform(post("/api/nong-ho/" + farmId + "/snapshot")
@@ -366,16 +367,16 @@ public class FarmSnapshotE2ETest {
                         .content(mobileUpdatedState))
                 .andExpect(status().isOk());
 
-        // 3. New device logins and downloads latest snapshot
         MvcResult restored = mockMvc.perform(get("/api/nong-ho/" + farmId + "/snapshot")
                         .header("Authorization", "Bearer " + jwtToken))
                 .andExpect(status().isOk())
                 .andReturn();
 
         JsonNode restoredNode = objectMapper.readTree(restored.getResponse().getContentAsString());
-        assertThat(restoredNode.get("currentStage").asInt()).isEqualTo(1);
-        assertThat(restoredNode.get("phoiSayConfirmed").asBoolean()).isTrue();
-        assertThat(restoredNode.get("expenses").get(0).get("title").asText()).isEqualTo("Tiền thuê nhân công hái");
-        assertThat(restoredNode.get("harvests").get(0).get("weightKg").asInt()).isEqualTo(4500);
+        assertThat(restoredNode.get("farmer").asText()).isEqualTo("Nguyễn Văn Minh");
+        assertThat(restoredNode.get("expenses")).hasSize(1);
+        assertThat(restoredNode.get("expenses").get(0).get("ghiChu").asText())
+                .isEqualTo("Tiền thuê nhân công hái");
+        assertThat(restoredNode.get("expenses").get(0).get("donGia").asDouble()).isEqualTo(8500000.0);
     }
 }

@@ -33,18 +33,7 @@ class HomeScreen extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
       children: [
         const _GreetingHeader(),
-        const SizedBox(height: 14),
-        Row(
-          children: [
-            const SeasonSwitcher(),
-            const Spacer(),
-            Text(
-              formatDate(DateTime.now()),
-              style: const TextStyle(fontSize: 10.5, color: muted),
-            ),
-          ],
-        ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
         _SeasonHero(
           season: season,
           freshWeight: store.freshWeight(),
@@ -59,9 +48,11 @@ class HomeScreen extends StatelessWidget {
           const SizedBox(height: 12),
           _EmptyDataCard(onSync: store.onSyncNow),
         ],
-        const SizedBox(height: 16),
+        const SizedBox(height: 14),
+        const _QuickActions(),
+        const SizedBox(height: 14),
         SurfaceCard(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -81,58 +72,89 @@ class HomeScreen extends StatelessWidget {
                       label: 'Cả vụ', icon: Icons.summarize_outlined),
                 ],
               ),
-              const SizedBox(height: 8),
-              StatLine(label: 'Tổng thu', value: formatDong(revenue)),
-              const Divider(height: 1),
-              StatLine(label: 'Tổng chi', value: formatDong(expense)),
-              const Divider(height: 1),
-              StatLine(
-                label: 'Lợi nhuận gộp',
-                value: '${profit >= 0 ? '+' : ''}${formatDong(profit)}',
-                valueColor: profit >= 0 ? olive : statusRed,
-                bold: true,
-              ),
-              const Divider(height: 1),
-              StatLine(
-                label: 'Giá bán TB',
-                value: '${formatVnd(store.avgSellingPrice())} đ/kg',
-              ),
-              StatLine(
-                label: 'Giá vốn TB',
-                value: '${formatVnd(store.costPerKg())} đ/kg',
-              ),
-              StatLine(
-                label: 'Sản lượng cà nhân',
-                value: '${formatKg(store.greenWeight())} kg',
-              ),
-              StatLine(
-                label: 'Cà tươi đã hái',
-                value: '${formatKg(store.freshWeight())} kg',
-              ),
-              const SizedBox(height: 4),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton(
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                        builder: (_) => const ProductionScreen()),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  const Expanded(
+                    flex: 4,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'Lợi nhuận gộp',
+                        maxLines: 1,
+                        style: TextStyle(fontSize: 12, color: muted),
+                      ),
+                    ),
                   ),
-                  style: TextButton.styleFrom(
-                    foregroundColor: clay,
-                    padding: EdgeInsets.zero,
-                    minimumSize: const Size(0, 32),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  const SizedBox(width: 8),
+                  Expanded(
+                    flex: 5,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: Text(
+                        '${profit >= 0 ? '+' : ''}${formatDong(profit)}',
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                          color: profit >= 0 ? olive : statusRed,
+                        ),
+                      ),
+                    ),
                   ),
-                  child: const Text(
-                    'Xem báo cáo lợi nhuận vụ này',
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                ],
+              ),
+              const SizedBox(height: 10),
+              const Divider(height: 1),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: _CompactMetric(
+                      label: 'Tổng thu',
+                      value: formatDong(revenue),
+                    ),
                   ),
-                ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _CompactMetric(
+                      label: 'Tổng chi',
+                      value: formatDong(expense),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: _CompactMetric(
+                      label: 'Giá bán TB',
+                      value: '${formatVnd(store.avgSellingPrice())} đ/kg',
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: _CompactMetric(
+                      label: 'Giá vốn TB',
+                      value: '${formatVnd(store.costPerKg())} đ/kg',
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: _CompactMetric(
+                      label: 'Cà nhân',
+                      value: '${formatKg(store.greenWeight())} kg',
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 14),
         _StageCard(store: store),
         const SizedBox(height: 16),
         const SectionHeader(title: 'Quyết toán & so sánh'),
@@ -164,89 +186,8 @@ class HomeScreen extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 18),
-        const _QuickActions(),
-        const SizedBox(height: 18),
-        SectionHeader(
-          title: 'Cà đã gán vườn',
-          actionLabel: 'Chi tiết',
-          onAction: () => onOpenTab(1),
-        ),
-        SurfaceCard(
-          onTap: () => onOpenTab(1),
-          child: Column(
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      color: oliveTint,
-                      borderRadius: BorderRadius.circular(9),
-                    ),
-                    child:
-                        const Icon(Icons.park_rounded, size: 18, color: olive),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          season.khuVuon,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: ink,
-                          ),
-                        ),
-                        Text(
-                          '${formatDecimal(season.dienTichHa, decimals: 1)} ha · Robusta',
-                          style: const TextStyle(fontSize: 10, color: muted),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SoftPill(label: 'Đang thu hoạch'),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: _MiniStat(
-                      label: 'Đã ghi nhận',
-                      value: '${formatKg(store.freshWeight())} kg',
-                    ),
-                  ),
-                  Expanded(
-                    child: _MiniStat(
-                      label: 'Tiền bán',
-                      value: formatDong(revenue),
-                    ),
-                  ),
-                  Expanded(
-                    child: _MiniStat(
-                      label: 'Giá vốn',
-                      value: '${formatVnd(store.costPerKg())} đ/kg',
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
         const SizedBox(height: 14),
         const PriceBoard(),
-        const SizedBox(height: 10),
-        GhostAction(
-          label: 'Xem tất cả nguồn giá',
-          icon: Icons.trending_up_rounded,
-          onPressed: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => const PricesScreen()),
-          ),
-        ),
       ],
     );
   }
@@ -259,26 +200,8 @@ class _GreetingHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final store = AppScope.of(context);
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Container(
-          width: 42,
-          height: 42,
-          decoration: BoxDecoration(
-            color: claySoft,
-            borderRadius: BorderRadius.circular(13),
-            border: Border.all(color: hairline),
-          ),
-          alignment: Alignment.center,
-          child: Text(
-            store.farmerInitials,
-            style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-              color: clayDeep,
-            ),
-          ),
-        ),
-        const SizedBox(width: 11),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -289,6 +212,8 @@ class _GreetingHeader extends StatelessWidget {
               ),
               Text(
                 store.farmer,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
@@ -299,17 +224,101 @@ class _GreetingHeader extends StatelessWidget {
             ],
           ),
         ),
-        IconButton(
-          tooltip: 'Thông báo',
-          onPressed: () {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Hôm nay chưa có thông báo mới.')),
-            );
-          },
-          icon: const Icon(Icons.notifications_none_rounded,
-              size: 21, color: ink),
+        const SizedBox(width: 8),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SeasonSwitcher(),
+            const SizedBox(height: 5),
+            _SyncStatusPill(store: store),
+          ],
         ),
       ],
+    );
+  }
+}
+
+class _SyncStatusPill extends StatelessWidget {
+  const _SyncStatusPill({required this.store});
+
+  final AppStore store;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool synced = store.isSynced;
+    final bool syncing = store.isSyncing;
+    final Color fg = synced ? olive : clayDeep;
+    final Color bg = synced ? softGreen : sandTint;
+    final String label = syncing
+        ? 'Đang lưu…'
+        : synced
+            ? 'Đã đồng bộ'
+            : 'Chờ đồng bộ';
+    final IconData icon = syncing
+        ? Icons.sync_rounded
+        : synced
+            ? Icons.cloud_done_outlined
+            : Icons.cloud_upload_outlined;
+
+    return Tooltip(
+      message: synced ? 'Dữ liệu đã đồng bộ' : 'Chạm để đồng bộ lên máy chủ',
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: syncing
+            ? null
+            : () async {
+                if (synced) {
+                  final at = store.lastBackupAt;
+                  showAppToast(
+                    context,
+                    at == null
+                        ? 'Dữ liệu đã đồng bộ.'
+                        : 'Dữ liệu đã đồng bộ lúc ${formatClock(at)}.',
+                  );
+                  return;
+                }
+                final sync = store.onSyncNow;
+                if (sync == null) {
+                  showAppToast(context, 'Dữ liệu đang lưu trên thiết bị.');
+                  return;
+                }
+                await sync();
+                if (!context.mounted) return;
+                showAppToast(
+                  context,
+                  store.isSynced
+                      ? 'Đã đồng bộ dữ liệu lên máy chủ.'
+                      : store.backupState,
+                  isError: !store.isSynced,
+                );
+              },
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: synced ? olive.withValues(alpha: 0.3) : hairline,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 13, color: fg),
+              const SizedBox(width: 4),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  color: fg,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -479,8 +488,8 @@ class _SeasonHero extends StatelessWidget {
   }
 }
 
-class _MiniStat extends StatelessWidget {
-  const _MiniStat({required this.label, required this.value});
+class _CompactMetric extends StatelessWidget {
+  const _CompactMetric({required this.label, required this.value});
 
   final String label;
   final String value;
@@ -490,16 +499,24 @@ class _MiniStat extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(fontSize: 9.5, color: muted)),
-        const SizedBox(height: 3),
         Text(
-          value,
+          label,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-            color: ink,
+          style: const TextStyle(fontSize: 9.5, color: muted),
+        ),
+        const SizedBox(height: 2),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            value,
+            maxLines: 1,
+            style: const TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+              color: ink,
+            ),
           ),
         ),
       ],
@@ -638,8 +655,94 @@ class _StageCard extends StatelessWidget {
     if (confirmed != true || !context.mounted) return;
     store.advanceStage();
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Đã chuyển sang giai đoạn $next.')),
+    showAppToast(context, 'Đã chuyển sang giai đoạn $next.');
+  }
+
+  Future<void> _pickStage(BuildContext context) async {
+    final current = store.currentStageIndex;
+    final picked = await showModalBottomSheet<int>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: surfaceLift,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetCtx) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(sheetCtx).height * 0.72,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Padding(
+                padding: EdgeInsets.fromLTRB(20, 18, 20, 4),
+                child: Text(
+                  'Chọn giai đoạn hiện tại của vườn',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: ink,
+                  ),
+                ),
+              ),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
+                child: Text(
+                  'Dùng khi mới bắt đầu dùng app giữa vụ hoặc cần chỉnh lại giai đoạn.',
+                  style: TextStyle(fontSize: 11, color: muted),
+                ),
+              ),
+              Flexible(
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: growthStages.length,
+                  itemBuilder: (ctx, i) {
+                    final selected = i == current;
+                    return ListTile(
+                      dense: true,
+                      leading: CircleAvatar(
+                        radius: 13,
+                        backgroundColor: selected ? clayDeep : sandTint,
+                        child: Text(
+                          '${i + 1}',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: selected ? surfaceLift : ink,
+                          ),
+                        ),
+                      ),
+                      title: Text(
+                        growthStages[i],
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight:
+                              selected ? FontWeight.w700 : FontWeight.w500,
+                          color: selected ? clayDeep : ink,
+                        ),
+                      ),
+                      trailing: selected
+                          ? const Icon(Icons.check_rounded,
+                              size: 18, color: clayDeep)
+                          : null,
+                      onTap: () => Navigator.pop(sheetCtx, i),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (picked == null || picked == current || !context.mounted) return;
+    store.setStage(picked);
+    showAppToast(
+      context,
+      'Đã đặt giai đoạn hiện tại là ${growthStages[picked]}.',
     );
   }
 
@@ -735,25 +838,49 @@ class _StageCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 4),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const CloseSeasonScreen(),
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 12,
+              runSpacing: 4,
+              children: [
+                TextButton.icon(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const CloseSeasonScreen(),
+                    ),
+                  ),
+                  icon: const Icon(Icons.lock_outline_rounded, size: 15),
+                  label: const Text(
+                    'Khép vụ và mở vụ mới',
+                    style:
+                        TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                  ),
+                  style: TextButton.styleFrom(
+                    foregroundColor: clay,
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(0, 32),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
                 ),
-              ),
-              icon: const Icon(Icons.lock_outline_rounded, size: 15),
-              label: const Text(
-                'Khép vụ và mở vụ mới',
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
-              ),
-              style: TextButton.styleFrom(
-                foregroundColor: clay,
-                padding: EdgeInsets.zero,
-                minimumSize: const Size(0, 32),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
+                TextButton.icon(
+                  onPressed: () => _pickStage(context),
+                  icon: const Icon(Icons.swap_horiz_rounded, size: 15),
+                  label: const Text(
+                    'Đổi giai đoạn',
+                    style:
+                        TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                  ),
+                  style: TextButton.styleFrom(
+                    foregroundColor: ink,
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(0, 32),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -762,49 +889,75 @@ class _StageCard extends StatelessWidget {
   }
 }
 
-class _EmptyDataCard extends StatelessWidget {
+class _EmptyDataCard extends StatefulWidget {
   const _EmptyDataCard({this.onSync});
 
   final Future<void> Function()? onSync;
 
   @override
+  State<_EmptyDataCard> createState() => _EmptyDataCardState();
+}
+
+class _EmptyDataCardState extends State<_EmptyDataCard> {
+  bool _dismissed = false;
+
+  @override
   Widget build(BuildContext context) {
+    if (_dismissed) return const SizedBox.shrink();
+    final store = AppScope.of(context);
+    final showSyncButton =
+        widget.onSync != null && !store.isSynced && !store.isSyncing;
     return SurfaceCard(
       color: sandTint,
       borderColor: sandTint,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      padding: const EdgeInsets.fromLTRB(12, 8, 6, 8),
+      child: Row(
         children: [
-          const Row(
-            children: [
-              Icon(Icons.inbox_outlined, size: 18, color: clay),
-              SizedBox(width: 8),
-              Expanded(
-                child: Text(
+          const Icon(Icons.inbox_outlined, size: 17, color: clay),
+          const SizedBox(width: 8),
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
                   'Sổ chưa có số liệu',
                   style: TextStyle(
-                    fontSize: 12.5,
+                    fontSize: 11.5,
                     fontWeight: FontWeight.w700,
                     color: ink,
                   ),
                 ),
+                Text(
+                  'Thêm khoản chi hoặc thu hoạch đầu tiên để tự tính lãi/lỗ.',
+                  style: TextStyle(fontSize: 10, color: muted),
+                ),
+              ],
+            ),
+          ),
+          if (showSyncButton)
+            TextButton(
+              onPressed: () async {
+                final sync = widget.onSync;
+                if (sync != null) await sync();
+              },
+              style: TextButton.styleFrom(
+                foregroundColor: clayDeep,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                minimumSize: const Size(0, 30),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          const Text(
-            'Mọi con số trên trang này được tính trực tiếp từ các khoản chi và đợt '
-            'thu hoạch bạn ghi. Chưa có bản ghi nào nên tất cả đang bằng 0.',
-            style: TextStyle(fontSize: 10.5, color: muted, height: 1.5),
-          ),
-          const SizedBox(height: 10),
-          GhostAction(
-            label: 'Đồng bộ dữ liệu từ máy chủ',
-            icon: Icons.sync_rounded,
-            onPressed: () async {
-              final sync = onSync;
-              if (sync != null) await sync();
-            },
+              child: const Text(
+                'Đồng bộ',
+                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+              ),
+            ),
+          IconButton(
+            tooltip: 'Ẩn thông báo',
+            onPressed: () => setState(() => _dismissed = true),
+            icon: const Icon(Icons.close_rounded, size: 16, color: muted),
+            visualDensity: VisualDensity.compact,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
           ),
         ],
       ),

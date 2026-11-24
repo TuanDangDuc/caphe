@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../services/weighing_calculator_service.dart';
 import '../../../theme/app_theme.dart';
+import '../../../ui/widgets/ui_kit.dart';
 import '../../../utils/formatters.dart';
 import '../data/transaction_repository.dart';
 import '../models/weighing_ticket.dart';
@@ -18,7 +19,23 @@ class _WeighingScreenState extends State<WeighingScreen> {
   List<WeighingTicket> get _tickets => transactionRepo.getTickets();
 
   double get totalKg => _tickets.fold(0.0, (sum, t) => sum + t.khoiLuongThucNhanKg);
-  double get totalRevenue => _tickets.fold(0.0, (sum, t) => sum + t.thanhTien);
+  double get totalDirectRevenue => transactionRepo.totalDirectSaleRevenue();
+
+  @override
+  void initState() {
+    super.initState();
+    transactionRepo.addListener(_onRepoChanged);
+  }
+
+  @override
+  void dispose() {
+    transactionRepo.removeListener(_onRepoChanged);
+    super.dispose();
+  }
+
+  void _onRepoChanged() {
+    if (mounted) setState(() {});
+  }
 
   Future<void> _openForm({WeighingTicket? existing}) async {
     final result = await showModalBottomSheet<WeighingTicket>(
@@ -33,6 +50,48 @@ class _WeighingScreenState extends State<WeighingScreen> {
     } else {
       await transactionRepo.updateTicket(result);
     }
+    if (!mounted) return;
+    if (result.loaiXuLy == 'BAN_NGAY') {
+      showAppToast(
+        context,
+        'Đã lưu phiếu bán ngay · +${formatCurrency(result.thanhTien)} đ vào doanh thu.',
+      );
+    } else {
+      showAppToast(
+        context,
+        'Đã lưu phiếu ký gửi ${result.khoiLuongThucNhanKg.toStringAsFixed(1)} kg.',
+      );
+    }
+    setState(() {});
+  }
+
+  Future<void> _confirmDelete(WeighingTicket ticket) async {
+    final dealer =
+        ticket.tenDaiLy.isEmpty ? 'phiếu cân này' : ticket.tenDaiLy;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Xóa phiếu cân?'),
+        content: Text(
+          'Bạn có chắc muốn xóa phiếu #${ticket.id.toUpperCase()} ($dealer, '
+          '${ticket.khoiLuongThucNhanKg.toStringAsFixed(1)} kg)? '
+          'Thao tác này không thể hoàn tác.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Hủy'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: FilledButton.styleFrom(backgroundColor: statusRed),
+            child: const Text('Xóa phiếu'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    await transactionRepo.deleteTicket(ticket.id);
     if (mounted) setState(() {});
   }
 
@@ -84,8 +143,8 @@ class _WeighingScreenState extends State<WeighingScreen> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: _summaryBox(
-                    'Tổng tiền hàng',
-                    '${formatCurrency(totalRevenue)} đ',
+                    'Đã thu (bán ngay)',
+                    '${formatCurrency(totalDirectRevenue)} đ',
                     Icons.payments_outlined,
                     irisGlow,
                   ),
@@ -101,10 +160,7 @@ class _WeighingScreenState extends State<WeighingScreen> {
               _TicketCard(
                 ticket: ticket,
                 onEdit: () => _openForm(existing: ticket),
-                onDelete: () async {
-                  await transactionRepo.deleteTicket(ticket.id);
-                  if (mounted) setState(() {});
-                },
+                onDelete: () => _confirmDelete(ticket),
               ),
               const SizedBox(height: 10),
             ],
@@ -188,6 +244,16 @@ class _TicketCardState extends State<_TicketCard> {
   Widget build(BuildContext context) {
     final d = ticket.ngayCan;
     final dateStr = '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
+    final isDirectSale = ticket.loaiXuLy == 'BAN_NGAY';
+    final remainingKg =
+        isDirectSale ? 0.0 : transactionRepo.ticketRemainingKg(ticket);
+    final dealerLabel =
+        ticket.tenDaiLy.isEmpty ? 'Chưa rõ đại lý' : ticket.tenDaiLy;
+    final statusLabel = isDirectSale
+        ? 'Bán ngay · đã cộng tiền'
+        : remainingKg <= 0.05
+            ? 'Ký gửi · đã chốt hết'
+            : 'Ký gửi · còn ${remainingKg.toStringAsFixed(1)} kg';
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -217,7 +283,8 @@ class _TicketCardState extends State<_TicketCard> {
                     Text('#${ticket.id.toUpperCase()}',
                         style: const TextStyle(color: ink, fontSize: 12, fontWeight: FontWeight.w700)),
                     const SizedBox(height: 2),
-                    Text('${ticket.tenDaiLy} · ${ticket.loaiXuLy} · $dateStr',
+                    Text(
+                        '$dealerLabel · $statusLabel · $dateStr',
                         style: const TextStyle(color: muted, fontSize: 10)),
                   ],
                 ),
@@ -250,17 +317,35 @@ class _TicketCardState extends State<_TicketCard> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
-              color: const Color(0xFFE8F5E9),
+              color: isDirectSale
+                  ? const Color(0xFFE8F5E9)
+                  : (remainingKg <= 0.05 ? softGreen : sandTint),
               borderRadius: BorderRadius.circular(10),
             ),
             child: Row(
               children: [
-                const Icon(Icons.payments_rounded, color: forest, size: 15),
+                Icon(
+                  isDirectSale
+                      ? Icons.payments_rounded
+                      : Icons.inventory_2_outlined,
+                  color: isDirectSale ? forest : clayDeep,
+                  size: 15,
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    '${formatCurrency(ticket.thanhTien)} đ  ·  Đơn giá: ${formatCurrency(ticket.donGiaGiaoDich)} đ/kg',
-                    style: const TextStyle(color: forest, fontSize: 11, fontWeight: FontWeight.w700),
+                    isDirectSale
+                        ? 'Đã cộng doanh thu: ${formatCurrency(ticket.thanhTien)} đ  ·  ${formatCurrency(ticket.donGiaGiaoDich)} đ/kg'
+                        : (ticket.donGiaGiaoDich > 0
+                            ? 'Tạm tính: ${formatCurrency(ticket.thanhTien)} đ (${formatCurrency(ticket.donGiaGiaoDich)} đ/kg) · ${remainingKg <= 0.05 ? 'Đã chốt xong' : 'Chờ chốt giá'}'
+                            : remainingKg <= 0.05
+                                ? 'Ký gửi đã chốt hết'
+                                : 'Ký gửi chờ chốt giá · còn ${remainingKg.toStringAsFixed(1)} kg'),
+                    style: TextStyle(
+                      color: isDirectSale ? forest : clayDeep,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
               ],

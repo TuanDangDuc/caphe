@@ -68,9 +68,6 @@ public class FarmerFullLifecycleE2ETest {
     private BangQuyetToanVuRepository bangQuyetToanVuRepository;
 
     @Autowired
-    private FarmSnapshotRepository farmSnapshotRepository;
-
-    @Autowired
     private JwtService jwtService;
 
     private final ObjectMapper objectMapper = createObjectMapper();
@@ -105,7 +102,6 @@ public class FarmerFullLifecycleE2ETest {
                 .addFilters(securityFilter)
                 .build();
 
-        farmSnapshotRepository.deleteAll();
         bangQuyetToanVuRepository.deleteAll();
         phieuChotGiaRepository.deleteAll();
         phieuCanTruDotapRepository.deleteAll();
@@ -296,19 +292,33 @@ public class FarmerFullLifecycleE2ETest {
         // -------------------------------------------------------------
         String fullSnapshotPayload = String.format("""
             {
-              "farmId": "%s",
               "farmer": "Nông hộ Cà Phê Đắk Lắk Chuẩn",
-              "activeSeasonId": "%s",
-              "activeDealerId": "%s",
-              "totalHarvestedKg": 4200,
-              "settledRevenue": 345000000,
-              "tickets": [
-                {"date": "2026-11-10", "netKg": 2445},
-                {"date": "2026-11-14", "netKg": 1755}
+              "garden": "Cư M'gar, Đắk Lắk",
+              "seasonId": "%s",
+              "seasons": [
+                {
+                  "id": "%s",
+                  "ten": "Mùa Vụ Robusta Đắk Lắk 2026-2027",
+                  "nam": 2026,
+                  "trangThai": "Đang thu hoạch",
+                  "mucTieuTuoiKg": 15000
+                }
               ],
-              "syncTimestamp": "2026-11-15T10:00:00Z"
+              "expenses": [
+                {
+                  "id": "cp-e2e-1",
+                  "vuId": "%s",
+                  "loai": "Nhân công",
+                  "giaiDoan": "Thu hoạch",
+                  "ngay": "2026-11-12",
+                  "soLuong": 10,
+                  "donGia": 300000,
+                  "donVi": "công",
+                  "ghiChu": "Công hái đợt 1"
+                }
+              ]
             }
-            """, farmerA.getId(), seasonId, dealerId);
+            """, seasonId, seasonId, seasonId);
 
         mockMvc.perform(post("/api/nong-ho/" + farmerA.getId() + "/snapshot")
                         .header("Authorization", "Bearer " + tokenA)
@@ -325,10 +335,9 @@ public class FarmerFullLifecycleE2ETest {
                 .andReturn();
 
         JsonNode restoredSnapshot = objectMapper.readTree(getSnapshotResult.getResponse().getContentAsString());
-        assertThat(restoredSnapshot.get("activeSeasonId").asText()).isEqualTo(seasonId.toString());
-        assertThat(restoredSnapshot.get("totalHarvestedKg").asInt()).isEqualTo(4200);
-        assertThat(restoredSnapshot.get("tickets").size()).isEqualTo(2);
-        assertThat(restoredSnapshot.get("tickets").get(0).get("date").asText()).isEqualTo("2026-11-10");
-        assertThat(restoredSnapshot.get("tickets").get(1).get("date").asText()).isEqualTo("2026-11-14");
+        assertThat(restoredSnapshot.get("farmer").asText()).isEqualTo("Nông hộ Cà Phê Đắk Lắk Chuẩn");
+        assertThat(restoredSnapshot.get("seasons").get(0).get("id").asText()).isEqualTo(seasonId.toString());
+        assertThat(restoredSnapshot.get("expenses")).hasSize(1);
+        assertThat(restoredSnapshot.get("expenses").get(0).get("ghiChu").asText()).isEqualTo("Công hái đợt 1");
     }
 }

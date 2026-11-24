@@ -435,5 +435,25 @@ void main() {
         expect(attemptCount, 2);
       }, () => mockClient);
     });
+
+    testWidgets('Email field disables autocorrect/emailAddress keyboard and preserves Vietnamese accented input', (tester) async {
+      await tester.pumpWidget(buildAuthApp());
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Email'));
+      await tester.pumpAndSettle();
+
+      final field = tester.widget<TextField>(find.byType(TextField).first);
+      expect(field.keyboardType, TextInputType.text);
+      expect(field.autocorrect, isFalse);
+      expect(field.enableSuggestions, isFalse);
+      expect(field.smartDashesType, SmartDashesType.disabled);
+      expect(field.smartQuotesType, SmartQuotesType.disabled);
+      expect(field.textCapitalization, TextCapitalization.none);
+
+      await tester.enterText(find.byType(TextField).first, 'nguyễn.văn@caphe.vn');
+      await tester.pumpAndSettle();
+      expect(find.text('nguyễn.văn@caphe.vn'), findsOneWidget);
+    });
   });
 }

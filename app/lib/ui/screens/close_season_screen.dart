@@ -47,9 +47,7 @@ class _CloseSeasonScreenState extends State<CloseSeasonScreen> {
     final store = AppScope.read(context);
     final nam = int.tryParse(year.text.trim());
     if (nam == null || nam < 1900 || nam > 3000) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Nhập năm canh tác hợp lệ.')),
-      );
+      showAppToast(context, 'Nhập năm canh tác hợp lệ.', isError: true);
       return;
     }
     final confirmed = await showDialog<bool>(
@@ -82,8 +80,9 @@ class _CloseSeasonScreenState extends State<CloseSeasonScreen> {
     );
     final messenger = ScaffoldMessenger.of(context);
     Navigator.of(context).popUntil((route) => route.isFirst);
-    messenger.showSnackBar(
-      SnackBar(content: Text('Đã khép vụ cũ và mở vụ $nam–${nam + 1}.')),
+    showMessengerToast(
+      messenger,
+      'Đã khép vụ cũ và mở vụ $nam–${nam + 1}.',
     );
   }
 
@@ -97,14 +96,16 @@ class _CloseSeasonScreenState extends State<CloseSeasonScreen> {
 
     return Scaffold(
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+        child: Column(
           children: [
             const PageHead(
               title: 'Khép một vụ, mở vụ mới',
               subtitle: 'Chốt số liệu vụ hiện tại trước khi sang năm canh tác',
             ),
-            const SizedBox(height: 10),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
+                children: [
             SurfaceCard(
               padding: const EdgeInsets.all(16),
               child: Column(
@@ -223,6 +224,9 @@ class _CloseSeasonScreenState extends State<CloseSeasonScreen> {
             GhostAction(
               label: 'Hủy, giữ vụ hiện tại',
               onPressed: () => Navigator.maybePop(context),
+            ),
+                ],
+              ),
             ),
           ],
         ),

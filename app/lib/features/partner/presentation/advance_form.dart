@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../theme/app_theme.dart';
+import '../../../ui/widgets/ui_kit.dart';
 import '../models/advance_loan.dart';
 import '../models/dealer.dart';
 
@@ -67,12 +68,10 @@ class _AdvanceFormState extends State<AdvanceForm> {
         soTien <= 0 ||
         laiSuat == null ||
         laiSuat < 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Vui lòng nhập số tiền và lãi suất hợp lệ.',
-          ),
-        ),
+      showAppToast(
+        context,
+        'Vui lòng nhập số tiền và lãi suất hợp lệ.',
+        isError: true,
       );
       return;
     }
@@ -106,7 +105,7 @@ class _AdvanceFormState extends State<AdvanceForm> {
       padding: EdgeInsets.only(bottom: bottom),
       child: Container(
         constraints: BoxConstraints(
-          maxHeight: MediaQuery.sizeOf(context).height * .88,
+          maxHeight: MediaQuery.sizeOf(context).height * .85,
         ),
         decoration: const BoxDecoration(
           color: surfaceLift,
@@ -120,7 +119,7 @@ class _AdvanceFormState extends State<AdvanceForm> {
         child: SafeArea(
           top: false,
           child: SingleChildScrollView(
-padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -128,7 +127,7 @@ padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
                   child: Container(
                     width: 36,
                     height: 4,
-                    margin: const EdgeInsets.only(bottom: 18),
+                    margin: const EdgeInsets.only(bottom: 14),
                     decoration: BoxDecoration(
                       color: graphite,
                       borderRadius: BorderRadius.circular(6),
@@ -136,13 +135,25 @@ padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
                   ),
                 ),
 
-                const Text(
-                  'Tạo khoản ứng trước',
-                  style: TextStyle(
-                    color: forest,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                  ),
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'Tạo khoản ứng trước',
+                        style: TextStyle(
+                          color: forest,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.maybePop(context),
+                      icon: const Icon(Icons.close_rounded, color: muted),
+                      tooltip: 'Đóng',
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  ],
                 ),
 
                 const SizedBox(height: 4),

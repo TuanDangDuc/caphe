@@ -60,15 +60,15 @@ jwt:
 
 auth:
   sms:
-    provider-url: ${SMS_PROVIDER_URL:http://rest.esms.vn/MainService.svc/json/SendMultipleMessage_V4_post_json/}
+    provider-url: ${SMS_PROVIDER_URL}
     api-key: ${SMS_PROVIDER_API_KEY}
     secret-key: ${SMS_PROVIDER_SECRET_KEY}
-    template: "${SMS_PROVIDER_TEMPLATE:%s la ma xac minh dang ky cua ban}"
-    sms-type: ${SMS_TYPE:2}
+    template: ${SMS_PROVIDER_TEMPLATE}
+    sms-type: ${SMS_TYPE}
     brandname: ${SMS_BRANDNAME}
-    is-unicode: ${SMS_IS_UNICODE:0}
-    sandbox: ${SMS_SANDBOX:0}
+    is-unicode: ${SMS_IS_UNICODE}
+    sandbox: ${SMS_SANDBOX}
 
 cors:
-  allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:*,http://127.0.0.1:*}
+  allowed-origins: ${CORS_ALLOWED_ORIGINS:https://acf.anhchuno.id.vn,https://*.anhchuno.id.vn,http://localhost:*,http://127.0.0.1:*}
 

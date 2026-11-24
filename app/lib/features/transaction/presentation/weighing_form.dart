@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../data/app_scope.dart';
 import '../../../services/weighing_calculator_service.dart';
 import '../../../theme/app_theme.dart';
 import '../../../utils/formatters.dart';
+import '../../partner/data/partner_api_service.dart';
+import '../../partner/models/dealer.dart';
 import '../data/transaction_repository.dart';
 import '../models/weighing_ticket.dart';
 import '../../../ui/widgets/price_board.dart';
@@ -32,6 +35,8 @@ class _WeighingFormState extends State<WeighingForm> {
   bool coDuDi = false;
   String loaiXuLy = 'KY_GUI';
   String? _formError;
+  List<Dealer> _dealers = [];
+  String _selectedDaiLyId = '';
 
   static const loaiOptions = <String, String>{
     'BAN_NGAY': 'Bán ngay',
@@ -89,8 +94,10 @@ class _WeighingFormState extends State<WeighingForm> {
   @override
   void initState() {
     super.initState();
+    _loadDealers();
     final ticket = widget.existing;
     if (ticket == null) return;
+    _selectedDaiLyId = ticket.daiLyId;
     tenDaiLyController.text = ticket.tenDaiLy;
     loaiXuLy = ticket.loaiXuLy;
     tongCanController.text = _fmtNum(ticket.tongSoCanKg);
@@ -107,6 +114,27 @@ class _WeighingFormState extends State<WeighingForm> {
     if (ticket.coDuDiTruChuan && ticket.soKyTruThucTe > 0) {
       kgTruThucTeController.text = _fmtNum(ticket.soKyTruThucTe);
     }
+  }
+
+  Future<void> _loadDealers() async {
+    try {
+      final dealers = await PartnerApiService().getDealers();
+      if (!mounted) return;
+      setState(() => _dealers = dealers);
+    } catch (_) {}
+  }
+
+  String _resolveDaiLyId(String dealerName) {
+    if (_selectedDaiLyId.isNotEmpty) return _selectedDaiLyId;
+    final trimmed = dealerName.trim().toLowerCase();
+    if (trimmed.isNotEmpty) {
+      for (final d in _dealers) {
+        if (d.tenDaiLy.trim().toLowerCase() == trimmed) {
+          return d.id;
+        }
+      }
+    }
+    return widget.existing?.daiLyId ?? '';
   }
 
   @override
@@ -135,7 +163,7 @@ class _WeighingFormState extends State<WeighingForm> {
       setState(() => _formError = 'Nhập độ ẩm (%).');
       return;
     }
-    if (donGia <= 0) {
+    if (loaiXuLy == 'BAN_NGAY' && donGia <= 0) {
       setState(() => _formError = 'Nhập đơn giá (đ/kg).');
       return;
     }
@@ -153,13 +181,20 @@ class _WeighingFormState extends State<WeighingForm> {
     }
     setState(() => _formError = null);
     final existing = widget.existing;
+    final dealerName = tenDaiLyController.text.trim();
+    var seasonId = existing?.muaVuId ?? '';
+    if (seasonId.isEmpty) {
+      try {
+        seasonId = AppScope.read(context).seasonId;
+      } catch (_) {}
+    }
     Navigator.pop(
       context,
       WeighingTicket(
         id: existing?.id ?? transactionRepo.generateId('pc'),
-        muaVuId: existing?.muaVuId ?? '',
-        daiLyId: existing?.daiLyId ?? '',
-        tenDaiLy: tenDaiLyController.text.trim(),
+        muaVuId: seasonId,
+        daiLyId: _resolveDaiLyId(dealerName),
+        tenDaiLy: dealerName,
         tongSoCanKg: result.tongSoCanKg,
         coTruBi: result.coTruBi,
         soLuongBao: result.soLuongBao,
@@ -186,7 +221,7 @@ class _WeighingFormState extends State<WeighingForm> {
       padding: EdgeInsets.only(bottom: bottom),
       child: Container(
         constraints:
-            BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .92),
+            BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .85),
         decoration: const BoxDecoration(
           color: surfaceLift,
           border: Border(top: BorderSide(color: hairline)),
@@ -203,20 +238,34 @@ class _WeighingFormState extends State<WeighingForm> {
                   child: Container(
                     width: 36,
                     height: 4,
-                    margin: const EdgeInsets.only(bottom: 18),
+                    margin: const EdgeInsets.only(bottom: 14),
                     decoration: BoxDecoration(
                       color: hairline,
                       borderRadius: BorderRadius.circular(6),
                     ),
                   ),
                 ),
-                Text(
-                  widget.existing == null ? 'Tạo phiếu cân' : 'Sửa phiếu cân',
-                  style: const TextStyle(
-                    color: ink,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                  ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        widget.existing == null
+                            ? 'Tạo phiếu cân'
+                            : 'Sửa phiếu cân',
+                        style: const TextStyle(
+                          color: ink,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.maybePop(context),
+                      icon: const Icon(Icons.close_rounded, color: muted),
+                      tooltip: 'Đóng',
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 4),
                 const Text(
@@ -236,12 +285,52 @@ class _WeighingFormState extends State<WeighingForm> {
                 _label('Tên đại lý'),
                 TextField(
                   controller: tenDaiLyController,
+                  autocorrect: false,
+                  smartDashesType: SmartDashesType.disabled,
+                  smartQuotesType: SmartQuotesType.disabled,
+                  onChanged: (_) {
+                    if (_selectedDaiLyId.isNotEmpty) {
+                      _selectedDaiLyId = '';
+                    }
+                  },
                   decoration: _dec('Vd: Đại lý Minh Phát'),
                 ),
+                if (_dealers.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final dealer in _dealers)
+                        ActionChip(
+                          label: Text(
+                            dealer.tenDaiLy,
+                            style: const TextStyle(fontSize: 11, color: ink),
+                          ),
+                          backgroundColor: _selectedDaiLyId == dealer.id
+                              ? claySoft
+                              : sandTint,
+                          side: BorderSide(
+                            color: _selectedDaiLyId == dealer.id
+                                ? clay
+                                : hairline,
+                          ),
+                          visualDensity: VisualDensity.compact,
+                          onPressed: () {
+                            setState(() {
+                              _selectedDaiLyId = dealer.id;
+                              tenDaiLyController.text = dealer.tenDaiLy;
+                              _formError = null;
+                            });
+                          },
+                        ),
+                    ],
+                  ),
+                ],
                 const SizedBox(height: 14),
                 _label('Hình thức bán'),
                 DropdownButtonFormField<String>(
-                  value: loaiXuLy,
+                  initialValue: loaiXuLy,
                   decoration: _dec(''),
                   items: loaiOptions.entries
                       .map(
@@ -251,8 +340,20 @@ class _WeighingFormState extends State<WeighingForm> {
                       )
                       .toList(),
                   onChanged: (v) {
-                    if (v != null) setState(() => loaiXuLy = v);
+                    if (v != null) {
+                      setState(() {
+                        loaiXuLy = v;
+                        _formError = null;
+                      });
+                    }
                   },
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  loaiXuLy == 'BAN_NGAY'
+                      ? 'Bán ngay: Lưu phiếu xong tự cộng thẳng tiền vào doanh thu vụ, không cần qua Chốt giá.'
+                      : 'Ký gửi: Ghi nhận số kg gửi tại đại lý để chờ giá lên rồi chốt ở tab Chốt giá.',
+                  style: const TextStyle(fontSize: 10.5, color: muted, height: 1.35),
                 ),
                 const SizedBox(height: 14),
                 _label('Tổng cân (kg) *'),
@@ -426,7 +527,11 @@ class _WeighingFormState extends State<WeighingForm> {
                   ),
                 ],
                 const SizedBox(height: 14),
-                _label('Đơn giá (đ/kg) *'),
+                _label(
+                  loaiXuLy == 'BAN_NGAY'
+                      ? 'Đơn giá bán ngay (đ/kg) *'
+                      : 'Đơn giá tạm tính (đ/kg) — không bắt buộc',
+                ),
                 TextField(
                   controller: donGiaController,
                   keyboardType: TextInputType.number,

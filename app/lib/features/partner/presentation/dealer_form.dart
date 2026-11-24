@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../theme/app_theme.dart';
+import '../../../ui/widgets/ui_kit.dart';
 import '../models/dealer.dart';
 
 class DealerForm extends StatefulWidget {
@@ -18,6 +20,7 @@ class DealerForm extends StatefulWidget {
 class _DealerFormState extends State<DealerForm> {
   late final TextEditingController tenController;
   late final TextEditingController sdtController;
+  late final TextEditingController tonKhoController;
 
   late String trangThai;
 
@@ -41,6 +44,15 @@ class _DealerFormState extends State<DealerForm> {
       text: widget.initial?.soDienThoai ?? '',
     );
 
+    final stock = widget.initial?.tongTonKhoNguyenKg ?? 0;
+    tonKhoController = TextEditingController(
+      text: stock > 0
+          ? (stock == stock.roundToDouble()
+              ? stock.round().toString()
+              : stock.toString())
+          : '',
+    );
+
     trangThai =
         widget.initial?.trangThaiSo ?? 'Đang hoạt động';
   }
@@ -49,21 +61,27 @@ class _DealerFormState extends State<DealerForm> {
   void dispose() {
     tenController.dispose();
     sdtController.dispose();
+    tonKhoController.dispose();
     super.dispose();
   }
 
   void _save() {
     final ten = tenController.text.trim();
     final sdt = sdtController.text.trim();
+    final rawTonKho = tonKhoController.text.trim().replaceAll(',', '.');
+    final tonKho = rawTonKho.isEmpty ? 0.0 : (double.tryParse(rawTonKho) ?? -1);
 
     if (ten.isEmpty || sdt.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Vui lòng nhập tên đại lý và số điện thoại.',
-          ),
-        ),
+      showAppToast(
+        context,
+        'Vui lòng nhập tên đại lý và số điện thoại.',
+        isError: true,
       );
+      return;
+    }
+
+    if (tonKho < 0) {
+      showAppToast(context, 'Tồn kho ký gửi không hợp lệ.', isError: true);
       return;
     }
 
@@ -74,8 +92,7 @@ class _DealerFormState extends State<DealerForm> {
         tenDaiLy: ten,
         soDienThoai: sdt,
         trangThaiSo: trangThai,
-        tongTonKhoNguyenKg:
-            widget.initial?.tongTonKhoNguyenKg ?? 0,
+        tongTonKhoNguyenKg: tonKho,
       ),
     );
   }
@@ -116,22 +133,34 @@ class _DealerFormState extends State<DealerForm> {
                     width: 36,
                     height: 4,
                     margin: const EdgeInsets.only(
-                      bottom: 18,
+                      bottom: 14,
                     ),
                     decoration: BoxDecoration(
                       color: graphite,
-borderRadius: BorderRadius.circular(6),
+                      borderRadius: BorderRadius.circular(6),
                     ),
                   ),
                 ),
 
-                Text(
-                  isEditing ? 'Cập nhật đại lý' : 'Thêm đại lý',
-                  style: const TextStyle(
-                    color: forest,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                  ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        isEditing ? 'Cập nhật đại lý' : 'Thêm đại lý',
+                        style: const TextStyle(
+                          color: forest,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.maybePop(context),
+                      icon: const Icon(Icons.close_rounded, color: muted),
+                      tooltip: 'Đóng',
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  ],
                 ),
 
                 const SizedBox(height: 4),
@@ -153,7 +182,9 @@ borderRadius: BorderRadius.circular(6),
                 TextField(
                   controller: tenController,
                   autofocus: true,
-                  textCapitalization: TextCapitalization.words,
+                  autocorrect: false,
+                  smartDashesType: SmartDashesType.disabled,
+                  smartQuotesType: SmartQuotesType.disabled,
                   decoration: _dec(
                     'Ví dụ: Đại lý Minh Phát',
                   ),
@@ -168,6 +199,23 @@ borderRadius: BorderRadius.circular(6),
                   keyboardType: TextInputType.phone,
                   decoration: _dec(
                     'Ví dụ: 0903 456 789',
+                  ),
+                ),
+
+                const SizedBox(height: 14),
+
+                _label('Tồn kho ký gửi hiện có (kg)'),
+
+                TextField(
+                  controller: tonKhoController,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+                  ],
+                  decoration: _dec(
+                    'Ví dụ: 1500 (để trống nếu chưa có)',
+                    suffix: 'kg',
                   ),
                 ),
 
@@ -235,10 +283,15 @@ DropdownButtonFormField<String>(
     );
   }
 
-  InputDecoration _dec(String hint) {
+  InputDecoration _dec(String hint, {String? suffix}) {
     return InputDecoration(
       hintText: hint,
       hintStyle: const TextStyle(
+        color: muted,
+        fontSize: 11,
+      ),
+      suffixText: suffix,
+      suffixStyle: const TextStyle(
         color: muted,
         fontSize: 11,
       ),

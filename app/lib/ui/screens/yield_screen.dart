@@ -43,9 +43,7 @@ class _YieldScreenState extends State<YieldScreen> {
         ) ??
         0;
     if (kg <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Nhập sản lượng tươi lớn hơn 0.')),
-      );
+      showAppToast(context, 'Nhập sản lượng tươi lớn hơn 0.', isError: true);
       return;
     }
     final price = store.harvestsFor(store.seasonId).isEmpty
@@ -67,8 +65,9 @@ class _YieldScreenState extends State<YieldScreen> {
     );
     final messenger = ScaffoldMessenger.of(context);
     Navigator.of(context).pop();
-    messenger.showSnackBar(
-      SnackBar(content: Text('Đã thêm ${formatKg(kg)} kg vào sổ thu hoạch.')),
+    showMessengerToast(
+      messenger,
+      'Đã thêm ${formatKg(kg)} kg vào sổ thu hoạch.',
     );
   }
 
@@ -79,14 +78,16 @@ class _YieldScreenState extends State<YieldScreen> {
         store.harvestsFor(store.seasonId).take(5).toList().reversed.toList();
     return Scaffold(
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+        child: Column(
           children: [
-            PageHead(
+            const PageHead(
               title: 'Ghi nhận sản lượng',
               subtitle: 'Cân tại vườn trước khi chuyển về kho',
             ),
-            const SizedBox(height: 10),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
+                children: [
             SurfaceCard(
               padding: const EdgeInsets.all(14),
               child: Column(
@@ -95,7 +96,7 @@ class _YieldScreenState extends State<YieldScreen> {
                   PickerField(
                     label: 'Vườn',
                     value: garden,
-                    options: [gardenName],
+                    options: {store.garden, store.season.khuVuon, garden}.toList(),
                     onChanged: (value) => setState(() => garden = value),
                   ),
                   const SizedBox(height: 12),
@@ -192,6 +193,9 @@ class _YieldScreenState extends State<YieldScreen> {
               label: 'Thêm vào thu hoạch',
               icon: Icons.add_rounded,
               onPressed: _submit,
+            ),
+                ],
+              ),
             ),
           ],
         ),

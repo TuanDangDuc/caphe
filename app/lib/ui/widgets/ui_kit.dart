@@ -121,20 +121,37 @@ class PageHead extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
               if (showBack)
-                GestureDetector(
-                  onTap: () => Navigator.maybePop(context),
-                  behavior: HitTestBehavior.opaque,
-                  child: const Padding(
-                    padding: EdgeInsets.only(right: 10, top: 4, bottom: 4),
-                    child: Icon(Icons.arrow_back_ios_new_rounded,
-                        size: 18, color: ink),
+                Padding(
+                  padding: const EdgeInsets.only(right: 10),
+                  child: Tooltip(
+                    message: 'Quay lại',
+                    child: Material(
+                      color: surfaceLift,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(11),
+                        side: BorderSide(color: ink.withValues(alpha: 0.12)),
+                      ),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(11),
+                        onTap: () => Navigator.maybePop(context),
+                        child: const SizedBox(
+                          width: 38,
+                          height: 38,
+                          child: Icon(
+                            Icons.arrow_back_ios_new_rounded,
+                            size: 17,
+                            color: ink,
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               Expanded(
@@ -388,6 +405,9 @@ class AppField extends StatelessWidget {
           keyboardType: keyboardType,
           readOnly: readOnly,
           maxLines: maxLines,
+          autocorrect: false,
+          smartDashesType: SmartDashesType.disabled,
+          smartQuotesType: SmartQuotesType.disabled,
           onChanged: onChanged,
           inputFormatters: inputFormatters,
           style: TextStyle(
@@ -724,24 +744,25 @@ class TrendChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final positive = value >= 0;
-    final color = positive ? olive : statusRed;
+    final isFlat = value.abs() < 0.005;
+    final positive = value > 0;
+    final color = isFlat ? clay : (positive ? olive : statusRed);
+    final bgColor = isFlat
+        ? sandTint
+        : (positive ? softGreen : const Color(0xFFF7E9E8));
+    final icon = isFlat
+        ? Icons.remove_rounded
+        : (positive ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
       decoration: BoxDecoration(
-        color: positive ? softGreen : const Color(0xFFF7E9E8),
+        color: bgColor,
         borderRadius: BorderRadius.circular(20),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            positive
-                ? Icons.arrow_upward_rounded
-                : Icons.arrow_downward_rounded,
-            size: 11,
-            color: color,
-          ),
+          Icon(icon, size: 11, color: color),
           const SizedBox(width: 2),
           Text(
             '${formatDecimal(value.abs())}$suffix',
@@ -1131,3 +1152,38 @@ class EmptyNote extends StatelessWidget {
 
 /// Standard "page list" padding used by tab roots and pushed screens.
 EdgeInsets pagePadding() => const EdgeInsets.fromLTRB(16, 8, 16, 28);
+
+/// Compact pill-shaped toast/notification using [ScaffoldMessengerState].
+void showMessengerToast(
+  ScaffoldMessengerState messenger,
+  String message, {
+  bool isError = false,
+}) {
+  messenger.hideCurrentSnackBar();
+  messenger.showSnackBar(
+    SnackBar(
+      duration: const Duration(milliseconds: 1800),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      backgroundColor: isError ? statusRed : null,
+      content: Text(
+        message,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        textAlign: TextAlign.center,
+      ),
+    ),
+  );
+}
+
+/// Shows a compact, non-intrusive toast that clears any previous notification.
+void showAppToast(
+  BuildContext context,
+  String message, {
+  bool isError = false,
+}) {
+  showMessengerToast(
+    ScaffoldMessenger.of(context),
+    message,
+    isError: isError,
+  );
+}

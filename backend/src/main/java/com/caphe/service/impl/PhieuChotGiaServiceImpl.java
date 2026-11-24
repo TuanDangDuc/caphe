@@ -53,6 +53,9 @@ public class PhieuChotGiaServiceImpl implements PhieuChotGiaService {
             .muaVu(muaVu)
             .build();
     PhieuChotGia saved = repository.save(entity);
+    if (saved.getKhoiLuongChotKg() != null && saved.getKhoiLuongChotKg().compareTo(BigDecimal.ZERO) > 0) {
+      adjustDealerStock(daiLy, saved.getKhoiLuongChotKg().negate());
+    }
     if (request.tienGocCanTru() != null && request.tienGocCanTru().compareTo(BigDecimal.ZERO) > 0) {
       BigDecimal remainingDeduction = request.tienGocCanTru();
       List<KhoanUngTruoc> advances =
@@ -82,12 +85,35 @@ public class PhieuChotGiaServiceImpl implements PhieuChotGiaService {
 
   public PhieuChotGiaResponse update(UUID id, PhieuChotGiaRequest request) {
     PhieuChotGia entity = findEntity(id);
+    SoDaiLyKyGui oldDaiLy = entity.getDaiLy();
+    BigDecimal oldKg = entity.getKhoiLuongChotKg() != null ? entity.getKhoiLuongChotKg() : BigDecimal.ZERO;
     apply(entity, request);
-    return toResponse(repository.save(entity));
+    PhieuChotGia saved = repository.save(entity);
+    SoDaiLyKyGui newDaiLy = saved.getDaiLy();
+    BigDecimal newKg = saved.getKhoiLuongChotKg() != null ? saved.getKhoiLuongChotKg() : BigDecimal.ZERO;
+    if (oldDaiLy != null && newDaiLy != null && oldDaiLy.getId().equals(newDaiLy.getId())) {
+      adjustDealerStock(newDaiLy, oldKg.subtract(newKg));
+    } else {
+      adjustDealerStock(oldDaiLy, oldKg);
+      adjustDealerStock(newDaiLy, newKg.negate());
+    }
+    return toResponse(saved);
   }
 
   public void delete(UUID id) {
-    repository.delete(findEntity(id));
+    PhieuChotGia entity = findEntity(id);
+    BigDecimal restoredKg = entity.getKhoiLuongChotKg() != null ? entity.getKhoiLuongChotKg() : BigDecimal.ZERO;
+    adjustDealerStock(entity.getDaiLy(), restoredKg);
+    repository.delete(entity);
+  }
+
+  private void adjustDealerStock(SoDaiLyKyGui daiLy, BigDecimal delta) {
+    if (daiLy == null || delta == null || delta.compareTo(BigDecimal.ZERO) == 0) return;
+    BigDecimal current =
+        daiLy.getTongTonKhoNguyenKg() != null ? daiLy.getTongTonKhoNguyenKg() : BigDecimal.ZERO;
+    BigDecimal next = current.add(delta);
+    daiLy.setTongTonKhoNguyenKg(next.compareTo(BigDecimal.ZERO) < 0 ? BigDecimal.ZERO : next);
+    daiLyRepository.save(daiLy);
   }
 
   public PhieuChotGiaResponse getById(UUID id) {

@@ -10,7 +10,9 @@ import 'harvest_form_screen.dart';
 import 'yield_screen.dart';
 
 class HarvestHubScreen extends StatelessWidget {
-  const HarvestHubScreen({super.key});
+  const HarvestHubScreen({super.key, this.showBack = false});
+
+  final bool showBack;
 
   @override
   Widget build(BuildContext context) {
@@ -25,25 +27,21 @@ class HarvestHubScreen extends StatelessWidget {
       grouped.putIfAbsent(formatMonthYear(batch.ngay), () => []).add(batch);
     }
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
-      children: [
-        const Text(
-          'Thu hoạch & phơi sấy',
-          style: TextStyle(
-            fontSize: 21,
-            fontWeight: FontWeight.w700,
-            color: ink,
-            letterSpacing: -0.3,
-          ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          '${store.season.ten} · ${store.season.khuVuon}',
-          style: const TextStyle(fontSize: 11, color: muted),
-        ),
-        const SizedBox(height: 10),
-        const SeasonSwitcher(),
+    return Scaffold(
+      backgroundColor: paper,
+      body: SafeArea(
+        child: Column(
+          children: [
+            PageHead(
+              title: 'Thu hoạch & phơi sấy',
+              subtitle: '${store.season.ten} · ${store.season.khuVuon}',
+              showBack: showBack,
+            ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
+                children: [
+                  const SeasonSwitcher(),
         const SizedBox(height: 14),
         Row(
           children: [
@@ -137,7 +135,12 @@ class HarvestHubScreen extends StatelessWidget {
             MaterialPageRoute<void>(builder: (_) => const YieldScreen()),
           ),
         ),
-      ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -211,84 +214,92 @@ class _BatchRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final store = AppScope.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      child: Row(
-        children: [
-          Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(
-              color: sandTint,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            alignment: Alignment.center,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  formatDayMonth(batch.ngay).split('/').first,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: clayDeep,
-                    height: 1,
+    return InkWell(
+      borderRadius: BorderRadius.circular(10),
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => HarvestFormScreen(existing: batch),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Row(
+          children: [
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: sandTint,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              alignment: Alignment.center,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    formatDayMonth(batch.ngay).split('/').first,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: clayDeep,
+                      height: 1,
+                    ),
                   ),
-                ),
-                Text(
-                  'Th ${formatDayMonth(batch.ngay).split('/').last}',
-                  style:
-                      const TextStyle(fontSize: 8.5, color: muted, height: 1.4),
-                ),
-              ],
+                  Text(
+                    'Th ${formatDayMonth(batch.ngay).split('/').last}',
+                    style: const TextStyle(
+                        fontSize: 8.5, color: muted, height: 1.4),
+                  ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(width: 11),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            const SizedBox(width: 11),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    batch.loai,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: ink,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${formatKg(batch.khoiLuongTuoiKg)} kg tươi · ${formatKg(batch.khoiLuongNhanKg)} kg nhân',
+                    style: const TextStyle(fontSize: 10, color: muted),
+                  ),
+                ],
+              ),
+            ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Text(
-                  batch.loai,
+                  formatDong(batch.thanhTien),
                   style: const TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
                     color: ink,
                   ),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  '${formatKg(batch.khoiLuongTuoiKg)} kg tươi · ${formatKg(batch.khoiLuongNhanKg)} kg nhân',
-                  style: const TextStyle(fontSize: 10, color: muted),
+                const SizedBox(height: 3),
+                GestureDetector(
+                  onTap: () => store.toggleDried(batch.id),
+                  child: SoftPill(
+                    label: batch.daPhoi ? 'Đã sấy' : 'Ghi nhận',
+                    icon: batch.daPhoi
+                        ? Icons.check_circle_rounded
+                        : Icons.add_circle_outline_rounded,
+                    color: batch.daPhoi ? olive : clay,
+                  ),
                 ),
               ],
             ),
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                formatDong(batch.thanhTien),
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: ink,
-                ),
-              ),
-              const SizedBox(height: 3),
-              GestureDetector(
-                onTap: () => store.toggleDried(batch.id),
-                child: SoftPill(
-                  label: batch.daPhoi ? 'Đã sấy' : 'Ghi nhận',
-                  icon: batch.daPhoi
-                      ? Icons.check_circle_rounded
-                      : Icons.add_circle_outline_rounded,
-                  color: batch.daPhoi ? olive : clay,
-                ),
-              ),
-            ],
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

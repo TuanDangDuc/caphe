@@ -10,6 +10,7 @@ import '../../../utils/formatters.dart';
 import '../data/transaction_repository.dart';
 import '../models/season_settlement_snapshot.dart';
 import '../../../ui/widgets/price_board.dart';
+import '../../../ui/widgets/ui_kit.dart';
 
 /// Quyết toán mùa vụ — gọi hàm chuẩn, lấy số từ sổ, không bắt gõ tay.
 class SeasonSettlementScreen extends StatefulWidget {
@@ -30,14 +31,20 @@ class _SeasonSettlementScreenState extends State<SeasonSettlementScreen> {
   @override
   void initState() {
     super.initState();
+    transactionRepo.addListener(_onRepoChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await _loadReferencePrice();
       if (mounted) _run();
     });
   }
 
+  void _onRepoChanged() {
+    if (mounted) _run();
+  }
+
   @override
   void dispose() {
+    transactionRepo.removeListener(_onRepoChanged);
     closingCostController.dispose();
     super.dispose();
   }
@@ -115,9 +122,7 @@ class _SeasonSettlementScreenState extends State<SeasonSettlementScreen> {
       ),
     );
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Đã lưu bảng quyết toán vụ.')),
-    );
+    showAppToast(context, 'Đã lưu bảng quyết toán vụ.');
     setState(() {});
   }
 
@@ -133,10 +138,10 @@ class _SeasonSettlementScreenState extends State<SeasonSettlementScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
       children: [
-        Text(
+        const Text(
           'Hàm chuẩn lấy chi phí vườn, phiếu cân, phiếu chốt và giá tham khảo. '
           'Chỉ nhập thêm chi phí tất toán nếu vụ đã kết thúc.',
-          style: const TextStyle(fontSize: 11, color: muted, height: 1.45),
+          style: TextStyle(fontSize: 11, color: muted, height: 1.45),
         ),
         const SizedBox(height: 12),
         PriceBoard(
@@ -247,7 +252,7 @@ class _SeasonSettlementScreenState extends State<SeasonSettlementScreen> {
           ),
           _row('Nhân từ phiếu cân', '${ledger.greenKg.toStringAsFixed(1)} kg'),
           _row(
-            'Doanh thu đã chốt',
+            'Doanh thu bán & chốt',
             '${formatCurrency(ledger.revenue)} đ',
           ),
           _row('Tồn chưa bán', '${ledger.unsoldKg.toStringAsFixed(1)} kg'),

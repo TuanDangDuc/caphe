@@ -22,14 +22,16 @@ class _HarvestDoneScreenState extends State<HarvestDoneScreen> {
     final batch = widget.batch;
     return Scaffold(
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+        child: Column(
           children: [
             PageHead(
               title: 'Hoàn thành thu hoạch',
               subtitle: formatDate(batch.ngay),
             ),
-            const SizedBox(height: 12),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+                children: [
             SurfaceCard(
               padding: const EdgeInsets.symmetric(vertical: 22),
               child: Column(
@@ -140,6 +142,9 @@ class _HarvestDoneScreenState extends State<HarvestDoneScreen> {
                 ),
               ),
             ],
+                ],
+              ),
+            ),
           ],
         ),
       ),

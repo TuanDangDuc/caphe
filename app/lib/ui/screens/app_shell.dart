@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../../data/app_scope.dart';
+import '../../data/app_store.dart';
 import '../../features/auth/auth_screen.dart';
 import '../../features/auth/auth_service.dart';
+import '../../services/app_repository.dart';
+import '../../services/local_storage_store.dart';
 import '../../theme/app_theme.dart';
 import '../widgets/ui_kit.dart';
 import 'expense_form_screen.dart';
@@ -28,11 +31,21 @@ class _AppShellState extends State<AppShell> {
 
   /// Chỉ dựng tab khi người dùng mở lần đầu (tránh tải hết dữ liệu ngay).
   final Set<int> _visited = <int>{0};
+  bool _attachedTransactions = false;
 
   @override
   void initState() {
     super.initState();
     _pullServerTickets();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_attachedTransactions) {
+      AppScope.of(context).attachTransactions(transactionRepo);
+      _attachedTransactions = true;
+    }
   }
 
   Future<void> _pullServerTickets() async {
@@ -119,9 +132,9 @@ class _AppShellState extends State<AppShell> {
             ),
           );
         }
-return Scaffold(
+        return Scaffold(
           body: SafeArea(bottom: false, child: content),
-          floatingActionButton: index == 3
+          floatingActionButton: index >= 3
               ? null
               : FloatingActionButton.small(
                   onPressed: _openQuickAdd,
@@ -198,6 +211,9 @@ class _BottomBar extends StatelessWidget {
             const SizedBox(height: 3),
             Text(
               destination.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 9,
                 fontWeight: active ? FontWeight.w700 : FontWeight.w500,
@@ -395,7 +411,22 @@ class _Rail extends StatelessWidget {
                     );
                     if (confirmed == true && context.mounted) {
                       await AuthService.logout();
+                      for (final local in <LocalStorageStore>[
+                        SecureStorageLocalStore(),
+                        DurableLocalStore(),
+                      ]) {
+                        try {
+                          await local.remove(AppRepository.snapshotKey);
+                          await local.remove('caphe.farm.snapshot.v1');
+                        } catch (_) {}
+                      }
+                      try {
+                        await transactionRepo.clearLocal();
+                      } catch (_) {}
                       if (context.mounted) {
+                        try {
+                          AppScope.read(context).replaceWith(AppStore.empty());
+                        } catch (_) {}
                         Navigator.pushAndRemoveUntil(
                           context,
                           MaterialPageRoute(builder: (_) => const AuthScreen()),

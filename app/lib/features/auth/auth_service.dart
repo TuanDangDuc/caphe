@@ -16,6 +16,13 @@ class AuthService {
   static const String _tokenKey = 'access_token';
   static const String _tokenTypeKey = 'token_type';
   static const String _nongHoIdKey = 'nong_ho_id';
+  static const String _hoTenKey = 'nong_ho_ho_ten';
+  static const String _accountLabelKey = 'nong_ho_account_label';
+  static const String _khuVucKey = 'nong_ho_khu_vuc';
+  static const List<String> _snapshotStorageKeys = <String>[
+    'caphe.farm.snapshot.v1',
+    'caphe.farm.snapshot.v2',
+  ];
 
   // =========================
   // GỬI OTP SỐ ĐIỆN THOẠI
@@ -94,7 +101,10 @@ class AuthService {
 
       if (response.statusCode >= 200 &&
           response.statusCode < 300) {
-        return await _saveAuthResponse(data);
+        return await _saveAuthResponse(
+          data,
+          accountLabel: phone.trim(),
+        );
       }
 
       return {
@@ -110,7 +120,7 @@ class AuthService {
     } catch (e) {
       return {
         'success': false,
-'message':
+        'message':
             'Không thể kết nối máy chủ. Hãy kiểm tra backend.',
       };
     }
@@ -193,7 +203,10 @@ class AuthService {
 
       if (response.statusCode >= 200 &&
           response.statusCode < 300) {
-        return await _saveAuthResponse(data);
+        return await _saveAuthResponse(
+          data,
+          accountLabel: email.trim().toLowerCase(),
+        );
       }
 
       return {
@@ -215,100 +228,18 @@ class AuthService {
   }
 
   // =========================
-  // ĐĂNG NHẬP / ĐĂNG KÝ MẬT KHẨU
-  // =========================
-
-  static Future<Map<String, dynamic>> login({
-    required String identifier,
-    required String password,
-  }) =>
-      _postAuth(
-        '/api/auth/login',
-        {'identifier': identifier.trim(), 'password': password},
-        fallbackError: 'Tài khoản hoặc mật khẩu không đúng.',
-      );
-
-  static Future<Map<String, dynamic>> register({
-    required String hoTen,
-    required String identifier,
-    required String password,
-    String? khuVuc,
-  }) =>
-      _postAuth(
-        '/api/auth/register',
-        {
-          'hoTen': hoTen.trim(),
-          'identifier': identifier.trim(),
-          'password': password,
-          if (khuVuc != null && khuVuc.trim().isNotEmpty)
-            'khuVuc': khuVuc.trim(),
-        },
-        fallbackError: 'Không thể đăng ký tài khoản.',
-      );
-
-  static Future<Map<String, dynamic>> resetPassword({
-    required String identifier,
-    required String otp,
-    required String newPassword,
-  }) =>
-      _postAuth(
-        '/api/auth/reset-password',
-        {
-          'identifier': identifier.trim(),
-          'otp': otp.trim(),
-          'newPassword': newPassword,
-        },
-        fallbackError: 'Không thể đặt lại mật khẩu.',
-      );
-
-  static Future<Map<String, dynamic>> _postAuth(
-    String path,
-    Map<String, dynamic> body, {
-    required String fallbackError,
-  }) async {
-    try {
-      final response = await http
-          .post(
-            Uri.parse('$baseUrl$path'),
-            headers: {'Content-Type': 'application/json'},
-            body: jsonEncode(body),
-          )
-          .timeout(const Duration(seconds: 20));
-      final data = _decodeResponse(response);
-      if (response.statusCode >= 200 && response.statusCode < 300) {
-        return await _saveAuthResponse(data);
-      }
-      return {
-        'success': false,
-        'message': data['message']?.toString().isNotEmpty == true
-            ? data['message'].toString()
-            : fallbackError,
-      };
-    } on TimeoutException {
-      return {
-        'success': false,
-        'message': 'Kết nối quá thời gian chờ.',
-      };
-    } catch (_) {
-      return {
-        'success': false,
-        'message': 'Không thể kết nối máy chủ. Hãy kiểm tra backend.',
-      };
-    }
-  }
-
-  // =========================
   // LƯU JWT SAU ĐĂNG NHẬP
   // =========================
 
   static Future<Map<String, dynamic>> _saveAuthResponse(
-    Map<String, dynamic> data,
-  ) async {
+    Map<String, dynamic> data, {
+    String? accountLabel,
+  }) async {
     final token = data['accessToken']?.toString();
     final nongHoId = data['nongHoId']?.toString();
 
     if (token == null ||
-token.isEmpty ||
+        token.isEmpty ||
         nongHoId == null ||
         nongHoId.isEmpty) {
       return {
@@ -316,6 +247,15 @@ token.isEmpty ||
         'message':
             'Máy chủ không trả về đầy đủ thông tin xác thực.',
       };
+    }
+
+    final previousNongHoId = await _storage.read(key: _nongHoIdKey);
+    if (previousNongHoId != null &&
+        previousNongHoId.isNotEmpty &&
+        previousNongHoId != nongHoId) {
+      for (final key in _snapshotStorageKeys) {
+        await _storage.delete(key: key);
+      }
     }
 
     final tokenType =
@@ -336,12 +276,42 @@ token.isEmpty ||
       value: nongHoId,
     );
 
+    final hoTen = data['hoTen']?.toString().trim() ?? '';
+    if (hoTen.isNotEmpty && hoTen != 'Hà Hoa') {
+      await _storage.write(key: _hoTenKey, value: hoTen);
+    } else {
+      await _storage.delete(key: _hoTenKey);
+    }
+
+    final resolvedLabel = (accountLabel?.trim().isNotEmpty == true)
+        ? accountLabel!.trim()
+        : (data['soDienThoai']?.toString().trim() ??
+            data['email']?.toString().trim() ??
+            '');
+    if (resolvedLabel.isNotEmpty) {
+      await _storage.write(
+        key: _accountLabelKey,
+        value: resolvedLabel,
+      );
+    } else {
+      await _storage.delete(key: _accountLabelKey);
+    }
+
+    final khuVuc = data['khuVuc']?.toString().trim() ?? '';
+    if (khuVuc.isNotEmpty && khuVuc != 'Vườn Minh Hòa') {
+      await _storage.write(key: _khuVucKey, value: khuVuc);
+    } else {
+      await _storage.delete(key: _khuVucKey);
+    }
+
     return {
       'success': true,
       'message': 'Đăng nhập thành công!',
       'token': token,
       'tokenType': tokenType,
       'nongHoId': nongHoId,
+      if (hoTen.isNotEmpty) 'hoTen': hoTen,
+      if (khuVuc.isNotEmpty) 'khuVuc': khuVuc,
     };
   }
 
@@ -417,11 +387,37 @@ token.isEmpty ||
   }
 
   // =========================
-  // LẤY ID NÔNG HỘ
+  // LẤY ID & THÔNG TIN HIỂN THỊ NÔNG HỘ
   // =========================
 
   static Future<String?> getNongHoId() {
     return _storage.read(key: _nongHoIdKey);
+  }
+
+  static Future<String> getDisplayFarmerName() async {
+    try {
+      final hoTen = (await _storage.read(key: _hoTenKey))?.trim();
+      if (hoTen != null && hoTen.isNotEmpty && hoTen != 'Hà Hoa') {
+        return hoTen;
+      }
+      final account = (await _storage.read(key: _accountLabelKey))?.trim();
+      if (account != null && account.isNotEmpty) {
+        return account;
+      }
+    } catch (_) {}
+    return 'Chủ nông hộ';
+  }
+
+  static Future<String> getDisplayGardenName() async {
+    try {
+      final khuVuc = (await _storage.read(key: _khuVucKey))?.trim();
+      if (khuVuc != null &&
+          khuVuc.isNotEmpty &&
+          khuVuc != 'Vườn Minh Hòa') {
+        return khuVuc;
+      }
+    } catch (_) {}
+    return 'Khu vườn của tôi';
   }
 
   // =========================
@@ -432,6 +428,12 @@ token.isEmpty ||
     await _storage.delete(key: _tokenKey);
     await _storage.delete(key: _tokenTypeKey);
     await _storage.delete(key: _nongHoIdKey);
+    await _storage.delete(key: _hoTenKey);
+    await _storage.delete(key: _accountLabelKey);
+    await _storage.delete(key: _khuVucKey);
+    for (final key in _snapshotStorageKeys) {
+      await _storage.delete(key: key);
+    }
   }
 
   // =========================
