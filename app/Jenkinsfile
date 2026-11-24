@@ -1,0 +1,36 @@
+pipeline {
+  agent any
+  
+  stages {
+    stage('Build Flutter Web') {
+      steps {
+        echo 'Fetching packages & Building Flutter Web...'
+        dir('frontend') {
+          sh '/var/jenkins_home/flutter/bin/flutter build web --release'
+        }
+      }
+    }
+
+    stage('Push Docker Image') {
+      steps {
+        script {
+          docker.withRegistry('https://index.docker.io/v1/', 'dockerlogin') {
+            def commitHash = env.GIT_COMMIT?.take(7) ?: sh(script: "git rev-parse --short HEAD", returnStdout: true).trim()
+            
+            def dockerImage = docker.build("ductuanbl2000/fe-caphe:${commitHash}", "./frontend")
+            dockerImage.push()
+            dockerImage.push("latest")
+            dockerImage.push("dev")
+          }
+        }
+      }
+    }
+  }
+
+  post {
+    always {
+      echo 'Pipeline finished.'
+      sh 'docker image prune -f'
+    }
+  }
+}
