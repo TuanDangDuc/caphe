@@ -5,7 +5,7 @@ pipeline {
     stage('Build Flutter Web') {
       steps {
         echo 'Fetching packages & Building Flutter Web...'
-        dir('frontend') {
+        dir('app') {
           sh '/var/jenkins_home/flutter/bin/flutter build web --release'
         }
       }
