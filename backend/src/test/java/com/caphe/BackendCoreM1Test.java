@@ -333,10 +333,7 @@ public class BackendCoreM1Test {
         CorsConfiguration resolvedConfig = corsConfigurationSource.getCorsConfiguration(request);
         assertThat(resolvedConfig).isNotNull();
         assertThat(resolvedConfig.getAllowCredentials()).isTrue();
-        assertThat(resolvedConfig.getAllowedMethods()).contains("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS");
-        assertThat(resolvedConfig.getAllowedOriginPatterns()).isNotNull().isNotEmpty();
-        assertThat(resolvedConfig.getAllowedOriginPatterns())
-            .contains("http://43.228.214.191:30000", "https://caphe.anhchuno.id.vn");
-        assertThat(resolvedConfig.getAllowedOriginPatterns()).anyMatch(p -> p.contains("localhost") || p.contains("127.0.0.1"));
+        assertThat(resolvedConfig.getAllowedMethods()).contains("*");
+        assertThat(resolvedConfig.getAllowedOriginPatterns()).contains("*");
     }
 }
