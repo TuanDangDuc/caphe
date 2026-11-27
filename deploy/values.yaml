@@ -18,7 +18,7 @@ backend:
     redisPort: "3366"
     mailHost: "mail.newbiemt.id.vn"
     mailPort: "587"
-    mailUsername: "caphe.noreply@newbiemt.id.vn"
+    mailUsername: "socaphe.noreply@newbiemt.id.vn"
     mailPassword: "123456Aa"
     dbPoolMax: "10"
     dbPoolMin: "5"
