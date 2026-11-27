@@ -1,0 +1,35 @@
+apiVersion: argocd-image-updater.argoproj.io/v1alpha1
+kind: ImageUpdater
+metadata:
+  name: caphe-updater
+  namespace: argocd
+
+spec:
+  applicationRefs:
+    - namePattern: "caphe-dev"
+
+
+      images:
+        - alias: backend
+          imageName: ductuanbl2000/be-caphe
+
+          commonUpdateSettings:
+            updateStrategy: newest-build
+            allowTags: "regexp:^[a-f0-9]{7,40}$"
+
+          manifestTargets:
+            helm:
+              name: backend.image.repository
+              tag: backend.image.tag
+
+        - alias: frontend
+          imageName: ductuanbl2000/fe-caphe
+
+          commonUpdateSettings:
+            updateStrategy: newest-build
+            allowTags: "regexp:^[a-f0-9]{7,40}$"
+
+          manifestTargets:
+            helm:
+              name: frontend.image.repository
+              tag: frontend.image.tag

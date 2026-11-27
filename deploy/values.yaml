@@ -1,0 +1,80 @@
+backend:
+  replicaCount: 3
+
+  image: 
+    repository: ductuanbl2000/be-caphe
+    tag: "bed2d11"
+    pullPolicy: IfNotPresent
+  
+  service:
+    type: NodePort
+    nodePort: 30001
+    port: 8080
+    targetPort: 8080 
+  
+  config:
+    dbUsername: "postgres"
+    redisHost: "103.47.225.125"
+    redisPort: "3366"
+    mailHost: "mail.newbiemt.id.vn"
+    mailPort: "587"
+    mailUsername: "caphe.noreply@newbiemt.id.vn"
+    mailPassword: "123456Aa"
+    dbPoolMax: "10"
+    dbPoolMin: "5"
+    dbIdleTimeout: "30000"
+    connectionTimeout: "20000"
+    dbMaxLifeTime: "180000"
+  secret:
+    mailPassword: "Tu0937990843@"
+    jwtSecret: "87b22452898debba5baa54307496a16779e04e29373fcc87ccd90b79e3631a5e6c194b0bac979e7f6851e182a2d2bc7d25e367daca9bfd07a03d4226cc458171" 
+    jwtExpirationMs: 3600000
+    dbPassword: "1234"
+    SmsProviderUrl: "http://rest.esms.vn/MainService.svc/json/SendMultipleMessage_V4_post_json/"
+    SmsProviderApiKey: "044C647C5502C55FF247560570E720"
+    SmsProviderScretKey: "73D0E8B5A0F0B79AB38326BD0B86B9"
+    SmsProviderTemplate: "%s la ma xac minh dang ky Baotrixemay cua ban"
+    SmsType: "2"
+    SmsBrandname: "Baotrixemay"
+    SmsIsUnicode: "0"
+    SmsSandbox: "0"
+  resource: {}
+
+frontend:
+  replicaCount: 2
+  
+  image:
+    repository: ductuanbl2000/fe-caphe
+    tag: "bed2d11"
+    pullPolicy: IfNotPresent
+
+  service:
+    type: NodePort
+    nodePort: 30000
+    port: 1234
+    targetPort: 80
+  
+  resource: {}
+
+postgres:
+  replicaCount: 1
+
+  image:
+    repository: postgres
+    tag: "16"
+    pullPolicy: IfNotPresent
+
+  service:
+    type: NodePort
+    nodePort: 31111
+
+  storage:
+    size: 5Gi
+    storageClass: local-path
+  auth:
+    username: postgres
+    password: "1234"
+    database: caphe_db
+
+nameOverride: ""
+fullnameOverride: ""

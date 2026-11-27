@@ -1,0 +1,76 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: caphe-dev
+  namespace: argocd
+spec:
+  project: default
+
+  source:
+    repoURL: https://github.com/TuanDangDuc/caphe.git
+    targetRevision: feature/caphe-ui
+    path: deploy
+    helm:
+      valueFiles:
+        - environments/dev.yml
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: caphe-dev
+
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: caphe-staging
+  namespace: argocd
+spec:
+  project: default
+
+  source:
+    repoURL: https://github.com/TuanDangDuc/caphe.git
+    targetRevision: feature/caphe-ui
+    path: deploy
+    helm:
+      valueFiles:
+        - environments/staging.yml
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: caphe-staging
+
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: caphe-prod
+  namespace: argocd
+spec:
+  project: default
+
+  source:
+    repoURL: https://github.com/TuanDangDuc/caphe.git
+    targetRevision: feature/caphe-ui
+    path: deploy
+    helm:
+      valueFiles:
+        - environments/prod.yml
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: caphe-prod
+
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

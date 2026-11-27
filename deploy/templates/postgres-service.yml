@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "caphe.fullname" (dict "root" .) }}-postgres
+  labels:
+    {{ include "caphe.labels" (dict "root" . "component" "postgres") | nindent 4 }}
+
+spec:
+  type: {{ .Values.postgres.service.type}}
+
+  selector:
+    {{ include "caphe.selectorLabels" (dict "root" . "component" "postgres") | nindent 4 }}
+
+  ports:
+    - port: 5432
+      targetPort: 5432
+      nodePort: {{ .Values.postgres.service.nodePort}}
+      protocol: TCP
+      name: postgres

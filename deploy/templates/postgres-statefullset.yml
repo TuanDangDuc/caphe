@@ -1,0 +1,58 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "caphe.fullname" (dict "root" .) }}-postgres
+  labels:
+    {{ include "caphe.labels" (dict "root" . "component" "postgres") | nindent 4 }}
+
+spec:
+  serviceName: {{ include "caphe.fullname" (dict "root" .) }}-postgres
+  replicas: {{ .Values.postgres.replicaCount }}
+
+  selector:
+    matchLabels:
+      {{ include "caphe.selectorLabels" (dict "root" . "component" "postgres") | nindent 6 }}
+
+  template:
+    metadata:
+      labels:
+        {{ include "caphe.selectorLabels" (dict "root" . "component" "postgres") | nindent 8 }}
+
+    spec:
+      containers:
+        - name: postgres
+          image: "{{ .Values.postgres.image.repository }}:{{ .Values.postgres.image.tag }}"
+          imagePullPolicy: {{ .Values.postgres.image.pullPolicy }}
+
+          ports:
+            - name: postgres
+              containerPort: 5432
+              protocol: TCP
+
+          env:
+            - name: POSTGRES_USER
+              value: {{ .Values.postgres.auth.username | quote }}
+
+            - name: POSTGRES_PASSWORD
+              value: {{ .Values.postgres.auth.password | quote }}
+
+            - name: POSTGRES_DB
+              value: {{ .Values.postgres.auth.database | quote }}
+
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+
+      spec:
+        storageClassName: {{ .Values.postgres.storage.storageClass }}
+
+        accessModes:
+          - ReadWriteOnce
+
+        resources:
+          requests:
+            storage: {{ .Values.postgres.storage.size }}

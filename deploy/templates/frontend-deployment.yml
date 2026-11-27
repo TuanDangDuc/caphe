@@ -1,0 +1,31 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "caphe.fullname" (dict "root" .) }}-frontend
+  labels:
+    {{- include "caphe.labels"  (dict "root" . "component" "frontend") | nindent 4}}
+
+spec:
+  replicas: {{ .Values.frontend.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "caphe.selectorLabels"  (dict "root" . "component" "frontend") | nindent 6 }}
+
+  template:
+    metadata:
+      labels:
+        {{- include "caphe.selectorLabels"  (dict "root" . "component" "frontend") | nindent 8 }}
+
+    spec:
+      containers:
+        - name: frontend
+          image: "{{ .Values.frontend.image.repository }}:{{ .Values.frontend.image.tag }}"
+          imagePullPolicy: {{ .Values.frontend.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 3000
+              protocol: TCP
+{{- with .Values.frontend.resources  }}
+          resources:
+            {{- toYaml .  | nindent 12}}
+{{- end }}

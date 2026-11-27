@@ -1,0 +1,20 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "caphe.fullname" (dict "root" .)}}-backend
+  labels:
+    {{- include "caphe.labels" (dict "root" . "component" "backend")| nindent 4 }}
+
+spec:
+  type: {{ .Values.backend.service.type }}
+  
+  selector:
+    {{- include "caphe.selectorLabels" (dict "root" . "component" "backend") | nindent 4 }}
+
+  ports:
+    - port: {{ .Values.backend.service.port }}
+      nodePort: {{ .Values.backend.service.nodePort}}
+      targetPort: {{ .Values.backend.service.targetPort }}
+      protocol: TCP
+      name: http
+

@@ -1,0 +1,16 @@
+backend:
+  replicaCount: 2
+
+  service:
+    nodePort: 30003
+
+frontend:
+  replicaCount: 2
+  
+  service:
+    nodePort: 31003
+
+postgres:
+  service:
+    type: NodePort
+    nodePort: 31113

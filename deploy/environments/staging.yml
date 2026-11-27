@@ -1,0 +1,18 @@
+backend:
+  replicaCount: 1
+
+  service:
+    nodePort: 30002
+  image:
+    tag: "2d76561"
+
+frontend:
+  replicaCount: 1
+
+  sevice:
+    nodePort: 31002
+
+postgres:
+  service:
+    type: NodePort
+    nodePort: 31112

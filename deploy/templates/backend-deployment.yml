@@ -1,0 +1,36 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "caphe.fullname" (dict "root" .) }}-backend
+  labels:
+    {{- include "caphe.labels"  (dict "root" . "component" "backend")| nindent 4 }}
+spec:
+  replicas: {{ .Values.backend.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "caphe.selectorLabels"  (dict "root" . "component" "backend")| nindent 6 }}
+
+  template:
+    metadata:
+      labels:
+        {{- include "caphe.selectorLabels"  (dict "root" . "component" "backend") | nindent 8 }}
+  
+    spec:
+      containers:
+        - name: backend
+          image: "{{ .Values.backend.image.repository }}:{{ .Values.backend.image.tag }}"
+          imagePullPolicy: {{ .Values.backend.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          envFrom:
+            - configMapRef:
+                name: {{ include "caphe.fullname" (dict "root" .) }}-config
+            - secretRef:
+                name: {{ include "caphe.fullname" (dict "root" .) }}-secret
+
+{{- with .Values.backend.resources  }}
+          resources:
+            {{- toYaml .  | nindent 12}}
+{{- end }}  
