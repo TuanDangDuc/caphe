@@ -15,6 +15,7 @@ public class CorsConfig {
     CorsConfiguration configuration = new CorsConfiguration();
     configuration.setAllowedOriginPatterns(
         List.of(
+            "http://10.100.176.132:8080",
             "http://43.228.214.191:30000",
             "https://caphe.anhchuno.id.vn",
             "http://localhost:*",
