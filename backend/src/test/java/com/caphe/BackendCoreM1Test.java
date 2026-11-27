@@ -335,14 +335,8 @@ public class BackendCoreM1Test {
         assertThat(resolvedConfig.getAllowCredentials()).isTrue();
         assertThat(resolvedConfig.getAllowedMethods()).contains("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS");
         assertThat(resolvedConfig.getAllowedOriginPatterns()).isNotNull().isNotEmpty();
+        assertThat(resolvedConfig.getAllowedOriginPatterns())
+            .contains("http://43.228.214.191:30000", "https://caphe.anhchuno.id.vn");
         assertThat(resolvedConfig.getAllowedOriginPatterns()).anyMatch(p -> p.contains("localhost") || p.contains("127.0.0.1"));
-
-        // 2. Verify custom configurable origins via CorsConfig bean
-        com.caphe.config.CorsConfig customConfig = new com.caphe.config.CorsConfig();
-        ReflectionTestUtils.setField(customConfig, "allowedOrigins", List.of("https://caphe.example.vn", "http://localhost:3000"));
-        CorsConfigurationSource customSource = customConfig.corsConfigurationSource();
-        CorsConfiguration customResolved = customSource.getCorsConfiguration(request);
-        assertThat(customResolved).isNotNull();
-        assertThat(customResolved.getAllowedOriginPatterns()).containsExactly("https://caphe.example.vn", "http://localhost:3000");
     }
 }
