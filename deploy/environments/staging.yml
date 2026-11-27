@@ -4,7 +4,6 @@ backend:
   service:
     nodePort: 30002
   image:
-    tag: "2d76561"
 
 frontend:
   replicaCount: 1
