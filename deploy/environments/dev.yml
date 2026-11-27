@@ -2,12 +2,14 @@ backend:
   replicaCount: 1
   
   image:
+    tag: "d0272c8"
     repository: ductuanbl2000/be-caphe
 
 frontend:
   replicaCount: 1
 
   image:
+    tag: "8c9b03e"
 
 postgres:
   service:
