@@ -26,7 +26,7 @@ backend:
     connectionTimeout: "20000"
     dbMaxLifeTime: "180000"
   secret:
-    mailPassword: "Tu0937990843@"
+    mailPassword: "123456Aa"
     jwtSecret: "87b22452898debba5baa54307496a16779e04e29373fcc87ccd90b79e3631a5e6c194b0bac979e7f6851e182a2d2bc7d25e367daca9bfd07a03d4226cc458171" 
     jwtExpirationMs: 3600000
     dbPassword: "1234"
