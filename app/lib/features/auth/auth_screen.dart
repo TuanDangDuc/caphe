@@ -50,15 +50,37 @@ class AuthScreen extends StatefulWidget {
 class _AuthScreenState extends State<AuthScreen> {
   final TextEditingController _phoneController = TextEditingController();
   final TextEditingController _emailController = TextEditingController();
-  final TextEditingController _otpController = TextEditingController();
+  final TextEditingController _phoneOtpController = TextEditingController();
+  final TextEditingController _emailOtpController = TextEditingController();
   final TextEditingController _identifierController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
 
   LoginMethod _loginMethod = LoginMethod.phone;
 
   bool _isLoading = false;
-  bool _otpSent = false;
+  bool _phoneOtpSent = false;
+  bool _emailOtpSent = false;
   bool _obscurePassword = true;
+
+  bool get _otpSent => _loginMethod == LoginMethod.phone
+      ? _phoneOtpSent
+      : (_loginMethod == LoginMethod.email ? _emailOtpSent : false);
+
+  TextEditingController get _activeOtpController =>
+      _loginMethod == LoginMethod.phone
+          ? _phoneOtpController
+          : _emailOtpController;
+
+  void _setOtpSentFor(LoginMethod method, bool value) {
+    if (method == LoginMethod.phone) {
+      _phoneOtpSent = value;
+    } else if (method == LoginMethod.email) {
+      _emailOtpSent = value;
+    }
+  }
+
+  TextEditingController _otpControllerFor(LoginMethod method) =>
+      method == LoginMethod.phone ? _phoneOtpController : _emailOtpController;
 
   String get _account {
     if (_loginMethod == LoginMethod.phone) {
@@ -74,7 +96,8 @@ class _AuthScreenState extends State<AuthScreen> {
   void dispose() {
     _phoneController.dispose();
     _emailController.dispose();
-    _otpController.dispose();
+    _phoneOtpController.dispose();
+    _emailOtpController.dispose();
     _identifierController.dispose();
     _passwordController.dispose();
     super.dispose();
@@ -88,8 +111,6 @@ class _AuthScreenState extends State<AuthScreen> {
   void _changeLoginMethod(LoginMethod method) {
     setState(() {
       _loginMethod = method;
-      _otpSent = false;
-      _otpController.clear();
     });
   }
 
@@ -188,14 +209,18 @@ class _AuthScreenState extends State<AuthScreen> {
       return;
     }
 
+    final method = _loginMethod;
     setState(() => _isLoading = true);
 
     try {
-      final result = await _sendOtpForAccount(_loginMethod, _account);
+      final result = await _sendOtpForAccount(method, _account);
 
       if (!mounted) return;
 
       if (result['success'] != true) {
+        if (result['statusCode'] == 429) {
+          setState(() => _setOtpSentFor(method, true));
+        }
         _showMessage(
           result['message']?.toString() ?? 'Không gửi được mã OTP.',
           isError: true,
@@ -204,8 +229,8 @@ class _AuthScreenState extends State<AuthScreen> {
       }
 
       setState(() {
-        _otpSent = true;
-        _otpController.clear();
+        _setOtpSentFor(method, true);
+        _otpControllerFor(method).clear();
       });
 
       _showMessage('Mã OTP đã được gửi. Vui lòng kiểm tra.');
@@ -220,7 +245,7 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 
   Future<void> _verifyOtp() async {
-    final otp = _otpController.text.trim();
+    final otp = _activeOtpController.text.trim();
 
     if (otp.isEmpty) {
       _showMessage('Vui lòng nhập mã OTP.', isError: true);
@@ -600,7 +625,8 @@ class _AuthScreenState extends State<AuthScreen> {
                       const SizedBox(height: 16),
                       if (_otpSent) ...[
                         TextField(
-                          controller: _otpController,
+                          key: ValueKey('otp_${_loginMethod.name}'),
+                          controller: _activeOtpController,
                           keyboardType: TextInputType.number,
                           textInputAction: TextInputAction.done,
                           onSubmitted: (_) {
@@ -673,8 +699,8 @@ class _AuthScreenState extends State<AuthScreen> {
                             ? null
                             : () {
                                 setState(() {
-                                  _otpSent = false;
-                                  _otpController.clear();
+                                  _setOtpSentFor(_loginMethod, false);
+                                  _activeOtpController.clear();
                                 });
                               },
                         child: const Text(

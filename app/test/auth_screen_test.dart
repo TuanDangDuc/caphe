@@ -228,4 +228,72 @@ void main() {
     expect(registeredId, '0988776655');
     expect(find.byType(AppShell), findsOneWidget);
   });
+
+  testWidgets('OTP field and code stay intact after switching tabs and back',
+      (tester) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    String? verifiedOtp;
+
+    await tester.pumpWidget(
+      AppScope(
+        store: AppStore.seeded(),
+        child: MaterialApp(
+          theme: buildAppTheme(),
+          home: AuthScreen(
+            transactionRepository:
+                TransactionRepository(store: MemoryLocalStore()),
+            onSendPhoneOtp: (phone) async => {
+              'success': true,
+              'message': 'Đã gửi OTP',
+            },
+            onVerifyPhoneOtp: (phone, otp) async {
+              verifiedOtp = otp;
+              return {
+                'success': true,
+                'message': 'Xác thực thành công',
+              };
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField).first, '0912345678');
+    await tester.tap(find.text('GỬI MÃ OTP'));
+    await tester.pumpAndSettle();
+    expect(find.text('XÁC NHẬN ĐĂNG NHẬP'), findsOneWidget);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('otp_phone')),
+      '123456',
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Mật khẩu'));
+    await tester.pumpAndSettle();
+    expect(find.text('ĐĂNG NHẬP'), findsOneWidget);
+
+    await tester.tap(find.text('Email'));
+    await tester.pumpAndSettle();
+    expect(find.text('GỬI MÃ OTP'), findsOneWidget);
+
+    await tester.tap(find.text('Điện thoại'));
+    await tester.pumpAndSettle();
+    expect(find.text('XÁC NHẬN ĐĂNG NHẬP'), findsOneWidget);
+    expect(
+      tester.widget<TextField>(find.byKey(const ValueKey('otp_phone'))).controller?.text,
+      '123456',
+    );
+
+    await tester.tap(find.text('XÁC NHẬN ĐĂNG NHẬP'));
+    await tester.pumpAndSettle();
+
+    expect(verifiedOtp, '123456');
+    expect(find.byType(AppShell), findsOneWidget);
+  });
 }

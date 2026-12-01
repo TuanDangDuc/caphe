@@ -58,6 +58,7 @@ class AuthService {
 
       return {
         'success': false,
+        'statusCode': response.statusCode,
         'message': data['message'] ??
             'Không thể gửi mã OTP.',
       };
@@ -161,6 +162,7 @@ class AuthService {
 
       return {
         'success': false,
+        'statusCode': response.statusCode,
         'message': data['message'] ??
             'Không thể gửi mã OTP đến email.',
       };

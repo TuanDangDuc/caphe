@@ -23,9 +23,9 @@ spec:
           imagePullPolicy: {{ .Values.frontend.image.pullPolicy }}
           ports:
             - name: http
-              containerPort: 3000
+              containerPort: 80
               protocol: TCP
-{{- with .Values.frontend.resources  }}
+{{- with .Values.frontend.resource }}
           resources:
             {{- toYaml .  | nindent 12}}
 {{- end }}

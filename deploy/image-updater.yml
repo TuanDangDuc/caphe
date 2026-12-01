@@ -6,7 +6,7 @@ metadata:
 
 spec:
   applicationRefs:
-    - namePattern: "caphe-dev"
+    - namePattern: "caphe-*"
 
 
       images:

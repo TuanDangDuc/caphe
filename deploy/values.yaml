@@ -3,8 +3,8 @@ backend:
 
   image: 
     repository: ductuanbl2000/be-caphe
-    tag: "bed2d11"
-    pullPolicy: IfNotPresent
+    tag: "latest"
+    pullPolicy: Always
   
   service:
     type: NodePort
@@ -45,8 +45,8 @@ frontend:
   
   image:
     repository: ductuanbl2000/fe-caphe
-    tag: "bed2d11"
-    pullPolicy: IfNotPresent
+    tag: "latest"
+    pullPolicy: Always
 
   service:
     type: NodePort
