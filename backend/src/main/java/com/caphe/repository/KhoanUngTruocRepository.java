@@ -12,4 +12,5 @@ public interface KhoanUngTruocRepository extends JpaRepository<KhoanUngTruoc, UU
     List<KhoanUngTruoc> findByDaiLyNongHoId(UUID nongHoId);
     Optional<KhoanUngTruoc> findByIdAndDaiLyNongHoId(UUID id, UUID nongHoId);
     List<KhoanUngTruoc> findByDaiLyIdOrderByNgayUngAsc(UUID daiLyId);
+    List<KhoanUngTruoc> findByDaiLyIdOrderByNgayUngDesc(UUID daiLyId);
 }

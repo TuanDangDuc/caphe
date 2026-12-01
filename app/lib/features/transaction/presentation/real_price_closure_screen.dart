@@ -612,33 +612,36 @@ class _RealPriceClosureScreenState extends State<RealPriceClosureScreen> {
           ),
         ),
         const SizedBox(height: 10),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          decoration: BoxDecoration(
-            color: sandTint,
+        Material(
+          color: sandTint,
+          shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: hairline),
+            side: const BorderSide(color: hairline),
           ),
-          child: SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            dense: true,
-            value: _applyMoistureDeduction,
-            activeThumbColor: clayDeep,
-            title: const Text(
-              'Tính thêm trừ ẩm / tạp chất / trừ bì (Barem Kett II)',
-              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: ink),
+          clipBehavior: Clip.antiAlias,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+            child: SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              value: _applyMoistureDeduction,
+              activeThumbColor: clayDeep,
+              title: const Text(
+                'Tính thêm trừ ẩm / tạp chất / trừ bì (Barem Kett II)',
+                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: ink),
+              ),
+              subtitle: const Text(
+                'Bật nếu tồn kho này chưa trừ ẩm/tạp ở phiếu cân.',
+                style: TextStyle(fontSize: 10, color: muted),
+              ),
+              onChanged: (v) {
+                setState(() {
+                  _applyMoistureDeduction = v;
+                  _formError = null;
+                });
+                _recalc();
+              },
             ),
-            subtitle: const Text(
-              'Bật nếu tồn kho này chưa trừ ẩm/tạp ở phiếu cân.',
-              style: TextStyle(fontSize: 10, color: muted),
-            ),
-            onChanged: (v) {
-              setState(() {
-                _applyMoistureDeduction = v;
-                _formError = null;
-              });
-              _recalc();
-            },
           ),
         ),
         if (_applyMoistureDeduction) ...[

@@ -9,6 +9,7 @@ import '../../../data/app_scope.dart';
 import '../../../models/virtual_consignment.dart';
 import '../../../services/pricing_simulation_service.dart';
 import '../../../services/weighing_calculator_service.dart';
+import '../../../theme/app_theme.dart';
 import '../../../ui/widgets/ui_kit.dart';
 import '../../transaction/data/transaction_repository.dart';
 import '../data/partner_api_service.dart';
@@ -293,16 +294,16 @@ String _formatNumber(double value) {
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: surfaceLift,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.grey.shade200),
+          border: Border.all(color: hairline),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Icon(
               icon,
-              color: Colors.green.shade700,
+              color: clayDeep,
               size: 22,
             ),
             const SizedBox(height: 10),
@@ -311,14 +312,15 @@ String _formatNumber(double value) {
               style: const TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.bold,
+                color: ink,
               ),
             ),
             const SizedBox(height: 4),
             Text(
               title,
-              style: TextStyle(
+              style: const TextStyle(
                 fontSize: 11,
-                color: Colors.grey.shade600,
+                color: muted,
               ),
             ),
           ],
@@ -337,8 +339,8 @@ String _formatNumber(double value) {
             width: 145,
             child: Text(
               title,
-              style: TextStyle(
-                color: Colors.grey.shade600,
+              style: const TextStyle(
+                color: muted,
               ),
             ),
           ),
@@ -396,7 +398,7 @@ String _formatNumber(double value) {
                 const Text(
                   'PHIẾU CÂN',
                   style: TextStyle(
-                    color: Colors.green,
+                    color: olive,
                     fontWeight: FontWeight.bold,
                     fontSize: 11,
                   ),
@@ -657,10 +659,10 @@ Icons.receipt_long_outlined,
                                   icon: const Icon(Icons.clear),
                                 ),
                           filled: true,
-                          fillColor: Colors.white,
+                          fillColor: surfaceLift,
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(12),
-                            borderSide: BorderSide.none,
+                            borderSide: const BorderSide(color: hairline),
                           ),
                         ),
                       ),
@@ -672,10 +674,10 @@ Icons.receipt_long_outlined,
                           ),
                           child: Column(
                             children: [
-                              Icon(
+                              const Icon(
                                 Icons.inbox_outlined,
                                 size: 52,
-                                color: Colors.grey.shade400,
+                                color: graphite,
                               ),
                               const SizedBox(height: 12),
                               Text(
@@ -683,8 +685,8 @@ Icons.receipt_long_outlined,
                                     ? 'Chưa có phiếu cân nào trên máy chủ.'
                                     : 'Không tìm thấy phiếu phù hợp.',
                                 textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  color: Colors.grey.shade600,
+                                style: const TextStyle(
+                                  color: muted,
                                 ),
                               ),
                             ],
@@ -1064,7 +1066,7 @@ class _SimulateConsignmentDialogState
               child: Text(
                 title,
                 style: TextStyle(
-                  color: bold ? Colors.black87 : Colors.grey.shade700,
+                  color: bold ? ink : muted,
                   fontSize: 12.5,
                   fontWeight: bold ? FontWeight.w700 : FontWeight.normal,
                 ),
@@ -1220,7 +1222,7 @@ class _SimulateConsignmentDialogState
               if (_error != null)
                 Text(
                   _error!,
-                  style: const TextStyle(color: Colors.red, fontSize: 12.5),
+                  style: const TextStyle(color: statusRed, fontSize: 12.5),
                 ),
               if (w != null && p != null) ...[
                 const Divider(),
@@ -1263,10 +1265,10 @@ class _SimulateConsignmentDialogState
                   '${_remainingWeightKg.toStringAsFixed(1)} kg',
                 ),
                 const SizedBox(height: 6),
-                Text(
+                const Text(
                   'Đây chỉ là kết quả mô phỏng, chưa ghi vào hệ thống.',
                   style: TextStyle(
-                    color: Colors.orange.shade800,
+                    color: clay,
                     fontSize: 12,
                   ),
                 ),

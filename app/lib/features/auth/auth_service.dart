@@ -228,6 +228,93 @@ class AuthService {
   }
 
   // =========================
+  // ĐĂNG NHẬP / ĐĂNG KÝ MẬT KHẨU
+  // =========================
+
+  static Future<Map<String, dynamic>> login({
+    required String identifier,
+    required String password,
+  }) =>
+      _postAuth(
+        '/api/auth/login',
+        {'identifier': identifier.trim(), 'password': password},
+        accountLabel: identifier.trim(),
+        fallbackError: 'Tài khoản hoặc mật khẩu không đúng.',
+      );
+
+  static Future<Map<String, dynamic>> register({
+    required String hoTen,
+    required String identifier,
+    required String password,
+    String? khuVuc,
+  }) =>
+      _postAuth(
+        '/api/auth/register',
+        {
+          'hoTen': hoTen.trim(),
+          'identifier': identifier.trim(),
+          'password': password,
+          if (khuVuc != null && khuVuc.trim().isNotEmpty)
+            'khuVuc': khuVuc.trim(),
+        },
+        accountLabel: identifier.trim(),
+        fallbackError: 'Không thể đăng ký tài khoản.',
+      );
+
+  static Future<Map<String, dynamic>> resetPassword({
+    required String identifier,
+    required String otp,
+    required String newPassword,
+  }) =>
+      _postAuth(
+        '/api/auth/reset-password',
+        {
+          'identifier': identifier.trim(),
+          'otp': otp.trim(),
+          'newPassword': newPassword,
+        },
+        accountLabel: identifier.trim(),
+        fallbackError: 'Không thể đặt lại mật khẩu.',
+      );
+
+  static Future<Map<String, dynamic>> _postAuth(
+    String path,
+    Map<String, dynamic> body, {
+    required String accountLabel,
+    required String fallbackError,
+  }) async {
+    try {
+      final response = await http
+          .post(
+            Uri.parse('$baseUrl$path'),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode(body),
+          )
+          .timeout(const Duration(seconds: 20));
+      final data = _decodeResponse(response);
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        return await _saveAuthResponse(data, accountLabel: accountLabel);
+      }
+      return {
+        'success': false,
+        'message': data['message']?.toString().isNotEmpty == true
+            ? data['message'].toString()
+            : fallbackError,
+      };
+    } on TimeoutException {
+      return {
+        'success': false,
+        'message': 'Kết nối quá thời gian chờ.',
+      };
+    } catch (_) {
+      return {
+        'success': false,
+        'message': 'Không thể kết nối máy chủ. Hãy kiểm tra backend.',
+      };
+    }
+  }
+
+  // =========================
   // LƯU JWT SAU ĐĂNG NHẬP
   // =========================
 
@@ -250,9 +337,10 @@ class AuthService {
     }
 
     final previousNongHoId = await _storage.read(key: _nongHoIdKey);
-    if (previousNongHoId != null &&
+    final switchedAccount = previousNongHoId != null &&
         previousNongHoId.isNotEmpty &&
-        previousNongHoId != nongHoId) {
+        previousNongHoId != nongHoId;
+    if (switchedAccount) {
       for (final key in _snapshotStorageKeys) {
         await _storage.delete(key: key);
       }
@@ -310,6 +398,8 @@ class AuthService {
       'token': token,
       'tokenType': tokenType,
       'nongHoId': nongHoId,
+      'switchedAccount': switchedAccount,
+      if (resolvedLabel.isNotEmpty) 'accountLabel': resolvedLabel,
       if (hoTen.isNotEmpty) 'hoTen': hoTen,
       if (khuVuc.isNotEmpty) 'khuVuc': khuVuc,
     };

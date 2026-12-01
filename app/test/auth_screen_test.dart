@@ -121,4 +121,111 @@ void main() {
     expect(find.byType(AppShell), findsOneWidget);
     expect(find.byType(AuthScreen), findsNothing);
   });
+
+  testWidgets('Password login method authenticates and navigates to AppShell',
+      (tester) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    String? receivedId;
+    String? receivedPass;
+
+    await tester.pumpWidget(
+      AppScope(
+        store: AppStore.seeded(),
+        child: MaterialApp(
+          theme: buildAppTheme(),
+          home: AuthScreen(
+            transactionRepository:
+                TransactionRepository(store: MemoryLocalStore()),
+            onLoginPassword: (identifier, password) async {
+              receivedId = identifier;
+              receivedPass = password;
+              return {
+                'success': true,
+                'message': 'Đăng nhập thành công!',
+                'switchedAccount': false,
+              };
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Mật khẩu'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const ValueKey('password_identifier')),
+      '0912345678',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('password_secret')),
+      'secret123',
+    );
+    await tester.tap(find.text('ĐĂNG NHẬP'));
+    await tester.pumpAndSettle();
+
+    expect(receivedId, '0912345678');
+    expect(receivedPass, 'secret123');
+    expect(find.byType(AppShell), findsOneWidget);
+    expect(find.byType(AuthScreen), findsNothing);
+  });
+
+  testWidgets('Register dialog submits account and navigates to AppShell',
+      (tester) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    String? registeredName;
+    String? registeredId;
+
+    await tester.pumpWidget(
+      AppScope(
+        store: AppStore.empty(),
+        child: MaterialApp(
+          theme: buildAppTheme(),
+          home: AuthScreen(
+            transactionRepository:
+                TransactionRepository(store: MemoryLocalStore()),
+            onRegister: (hoTen, identifier, password, khuVuc) async {
+              registeredName = hoTen;
+              registeredId = identifier;
+              return {
+                'success': true,
+                'message': 'Đăng ký thành công!',
+                'switchedAccount': true,
+              };
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Đăng ký ngay'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tạo tài khoản nông hộ'), findsOneWidget);
+
+    final dialogFields = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(dialogFields.at(0), 'Nguyễn Văn A');
+    await tester.enterText(dialogFields.at(1), '0988776655');
+    await tester.enterText(dialogFields.at(2), 'Đắk Lắk');
+    await tester.enterText(dialogFields.at(3), 'matkhau123');
+    await tester.tap(find.text('Đăng ký'));
+    await tester.pumpAndSettle();
+
+    expect(registeredName, 'Nguyễn Văn A');
+    expect(registeredId, '0988776655');
+    expect(find.byType(AppShell), findsOneWidget);
+  });
 }

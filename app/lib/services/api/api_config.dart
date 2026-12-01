@@ -2,13 +2,12 @@ import 'package:flutter/foundation.dart';
 
 /// Địa chỉ backend Spring Boot dùng cho đồng bộ dữ liệu và bảng giá.
 ///
-/// - Mặc định ở môi trường production (release build hoặc `--dart-define=APP_ENV=prod`)
-///   sẽ dùng `https://acf.anhchuno.id.vn`.
-/// - Ở môi trường phát triển cục bộ (`debug`/`profile`, web `localhost`, hoặc
-///   `--dart-define=APP_ENV=local`) giữ nguyên `http://localhost:8080`
-///   (hoặc `http://10.0.2.2:8080` trên máy ảo Android).
-/// - Có thể ghi đè bất kỳ lúc nào bằng:
-///   `flutter run --dart-define=API_BASE_URL=https://acf.anhchuno.id.vn`
+/// - Mặc định luôn trỏ về backend production `https://acf.anhchuno.id.vn`
+///   trên mọi môi trường (kể cả debug / web localhost) để gọi thẳng API thật.
+/// - Nếu muốn trỏ về backend local để phát triển, truyền:
+///   `--dart-define=APP_ENV=local` (dùng `http://localhost:8080`, hoặc
+///   `http://10.0.2.2:8080` trên máy ảo Android).
+/// - Hoặc ghi đè bất kỳ URL nào bằng `--dart-define=API_BASE_URL=...`.
 class ApiConfig {
   const ApiConfig._();
 
@@ -46,28 +45,13 @@ class ApiConfig {
     }
 
     final normalizedEnv = appEnv.trim().toLowerCase();
-    if (normalizedEnv == 'prod' || normalizedEnv == 'production') {
-      return productionBaseUrl;
-    }
-    if (normalizedEnv == 'dev' ||
-        normalizedEnv == 'development' ||
-        normalizedEnv == 'local') {
+    if (normalizedEnv == 'local' ||
+        normalizedEnv == 'dev' ||
+        normalizedEnv == 'development') {
       return _localBaseUrl(isWeb: isWeb, platform: platform);
     }
 
-    if (isReleaseMode) {
-      final host = (webHost ?? '').trim().toLowerCase();
-      if (isWeb &&
-          (host == 'localhost' ||
-              host == '127.0.0.1' ||
-              host == '::1' ||
-              host == '[::1]')) {
-        return _localBaseUrl(isWeb: isWeb, platform: platform);
-      }
-      return productionBaseUrl;
-    }
-
-    return _localBaseUrl(isWeb: isWeb, platform: platform);
+    return productionBaseUrl;
   }
 
   static String _localBaseUrl({

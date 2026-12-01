@@ -1,5 +1,9 @@
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 
+import '../../data/app_scope.dart';
 import '../../services/api/coffee_price_api.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/money.dart';
@@ -37,6 +41,11 @@ class _PriceDetailScreenState extends State<PriceDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    double farmerCostPerKg = 0;
+    try {
+      farmerCostPerKg = AppScope.of(context).costPerKg();
+    } catch (_) {}
+
     return Scaffold(
       body: SafeArea(
         child: Column(
@@ -51,31 +60,39 @@ class _PriceDetailScreenState extends State<PriceDetailScreen> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
                 children: [
-            if (widget.source != null) ...[
-              _QuoteCard(source: widget.source!),
-              const SizedBox(height: 12),
-              const SectionHeader(title: 'Diễn biến 30 ngày'),
-              _HistoryCard(
-                history: _history,
-                quote: widget.source!.mainQuote,
-              ),
-              const SizedBox(height: 16),
-              const SectionHeader(title: 'Nguồn khác'),
-              _AllSources(future: _sources, onTap: _openSource, compact: true),
-            ] else ...[
-              const SectionHeader(title: 'Diễn biến 30 ngày'),
-              _HistoryCard(history: _history),
-              const SizedBox(height: 16),
-              const SectionHeader(title: 'Nguồn tham khảo'),
-              _AllSources(future: _sources, onTap: _openSource),
-            ],
-            const SizedBox(height: 12),
-            const InlineNote(
-              text:
-                  'Giá chỉ mang tính tham khảo. Khi chốt bán, đối chiếu biên nhận cân '
-                  'và biểu giá của đại lý tại thời điểm giao hàng.',
-              icon: Icons.verified_outlined,
-            ),
+                  if (widget.source != null) ...[
+                    _QuoteCard(source: widget.source!),
+                    const SizedBox(height: 12),
+                    const SectionHeader(title: 'Diễn biến 30 ngày'),
+                    _HistoryCard(
+                      history: _history,
+                      quote: widget.source!.mainQuote,
+                      farmerCostPerKg: farmerCostPerKg,
+                    ),
+                    const SizedBox(height: 16),
+                    const SectionHeader(title: 'Nguồn khác'),
+                    _AllSources(
+                      future: _sources,
+                      onTap: _openSource,
+                      compact: true,
+                    ),
+                  ] else ...[
+                    const SectionHeader(title: 'Diễn biến 30 ngày'),
+                    _HistoryCard(
+                      history: _history,
+                      farmerCostPerKg: farmerCostPerKg,
+                    ),
+                    const SizedBox(height: 16),
+                    const SectionHeader(title: 'Nguồn tham khảo'),
+                    _AllSources(future: _sources, onTap: _openSource),
+                  ],
+                  const SizedBox(height: 12),
+                  const InlineNote(
+                    text:
+                        'Giá chỉ mang tính tham khảo. Khi chốt bán, đối chiếu biên nhận cân '
+                        'và biểu giá của đại lý tại thời điểm giao hàng.',
+                    icon: Icons.verified_outlined,
+                  ),
                 ],
               ),
             ),
@@ -95,8 +112,15 @@ class _QuoteCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final quote = source.mainQuote;
     if (quote == null) {
-      return const SurfaceCard(child: EmptyNote(text: 'Nguồn chưa có báo giá.'));
+      return const SurfaceCard(
+          child: EmptyNote(text: 'Nguồn chưa có báo giá.'));
     }
+
+    final provincePrices = source.quotes.map((q) => q.price).toList();
+    final minP = provincePrices.reduce(math.min);
+    final maxP = provincePrices.reduce(math.max);
+    final spread = (maxP - minP).abs();
+
     return SurfaceCard(
       padding: const EdgeInsets.all(14),
       child: Column(
@@ -206,9 +230,18 @@ class _QuoteCard extends StatelessWidget {
           ),
           if (quote.note.isNotEmpty) ...[
             const SizedBox(height: 8),
-            Text(
-              quote.note,
-              style: const TextStyle(fontSize: 10, color: muted, height: 1.5),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: sandTint,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: hairline),
+              ),
+              child: Text(
+                quote.note,
+                style: const TextStyle(fontSize: 10.5, color: ink, height: 1.45),
+              ),
             ),
           ],
           if (source.quotes.length > 1) ...[
@@ -216,45 +249,90 @@ class _QuoteCard extends StatelessWidget {
             const Divider(height: 1),
             const SizedBox(height: 10),
             const Text(
-              'Bảng giá các tỉnh thành',
+              'So sánh các tỉnh Tây Nguyên',
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
                 color: muted,
               ),
             ),
-            const SizedBox(height: 6),
-            for (final q in source.quotes)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        q.region,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: ink,
-                        ),
-                      ),
-                    ),
-                    Text(
-                      '${formatVnd(q.price)} đ/kg',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: clayDeep,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    TrendChip(value: q.changePercent),
-                  ],
-                ),
+            const SizedBox(height: 8),
+            for (final q in source.quotes) ...[
+              _ProvinceBarRow(
+                quote: q,
+                ratio: spread < 1
+                    ? 0.85
+                    : (0.45 + 0.55 * ((q.price - minP) / spread)).clamp(0.45, 1.0),
+                isHighest: q.price >= maxP && spread >= 1,
               ),
+              const SizedBox(height: 6),
+            ],
           ],
         ],
       ),
+    );
+  }
+}
+
+class _ProvinceBarRow extends StatelessWidget {
+  const _ProvinceBarRow({
+    required this.quote,
+    required this.ratio,
+    required this.isHighest,
+  });
+
+  final CoffeeQuote quote;
+  final double ratio;
+  final bool isHighest;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                quote.region,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: isHighest ? FontWeight.w700 : FontWeight.w600,
+                  color: ink,
+                ),
+              ),
+            ),
+            Text(
+              '${formatVnd(quote.price)} đ/kg',
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: isHighest ? olive : clayDeep,
+              ),
+            ),
+            const SizedBox(width: 6),
+            TrendChip(value: quote.changePercent),
+          ],
+        ),
+        const SizedBox(height: 4),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(4),
+          child: SizedBox(
+            height: 6,
+            child: Stack(
+              children: [
+                Container(color: sandTint),
+                FractionallySizedBox(
+                  widthFactor: ratio,
+                  child: Container(
+                    color: isHighest ? olive : clay.withValues(alpha: 0.72),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -325,10 +403,15 @@ class _ChartPoint {
 }
 
 class _HistoryCard extends StatefulWidget {
-  const _HistoryCard({required this.history, this.quote});
+  const _HistoryCard({
+    required this.history,
+    this.quote,
+    this.farmerCostPerKg = 0,
+  });
 
   final Future<List<PricePoint>>? history;
   final CoffeeQuote? quote;
+  final double farmerCostPerKg;
 
   @override
   State<_HistoryCard> createState() => _HistoryCardState();
@@ -393,15 +476,17 @@ class _HistoryCardState extends State<_HistoryCard> {
       final t = anchor.subtract(stepSpan * (steps - i));
       final progress = i / steps;
       final curveRatio = startRatio + (1.0 - startRatio) * progress;
-      // Giữ quỹ đạo mượt giữa giá tham chiếu (TC) và giá hiện tại, không phóng đại biên độ.
       final double price;
       if (i == steps) {
         price = current;
       } else if (_frame == _PriceFrame.h24 && i == 0) {
         price = ref;
       } else {
-        final smooth = 0.5 - 0.5 * (1 - curveRatio) * (1 - curveRatio) + 0.5 * curveRatio;
-        final blended = ref + span * ((curveRatio * 0.7 + smooth * 0.3).clamp(0.0, 1.0));
+        final smooth = 0.5 -
+            0.5 * (1 - curveRatio) * (1 - curveRatio) +
+            0.5 * curveRatio;
+        final blended =
+            ref + span * ((curveRatio * 0.7 + smooth * 0.3).clamp(0.0, 1.0));
         price = (blended / 100).roundToDouble() * 100;
       }
       final label = i == steps ? 'Hiện tại' : formatClock(t);
@@ -417,9 +502,9 @@ class _HistoryCardState extends State<_HistoryCard> {
     return series;
   }
 
-  void _updateSelection(double dx, double width, int count) {
-    if (count <= 1 || width <= 0) return;
-    final ratio = (dx / width).clamp(0.0, 1.0);
+  void _updateSelection(double dx, double plotWidth, int count) {
+    if (count <= 1 || plotWidth <= 0) return;
+    final ratio = (dx / plotWidth).clamp(0.0, 1.0);
     final idx = (ratio * (count - 1)).round().clamp(0, count - 1);
     if (_selectedIndex != idx) {
       setState(() => _selectedIndex = idx);
@@ -451,12 +536,10 @@ class _HistoryCardState extends State<_HistoryCard> {
                       : points.first.price))
               : points.first.price;
 
-          final values = <double>[
-            ...points.map((point) => point.price),
-            if (_frame.isIntraday && refBaseline > 0) refBaseline,
-          ];
-          final maxValue = values.reduce((a, b) => a > b ? a : b);
-          final minValue = values.reduce((a, b) => a < b ? a : b);
+          final values = points.map((p) => p.price).toList();
+          final maxValue = values.reduce(math.max);
+          final minValue = values.reduce(math.min);
+          final avgValue = values.fold(0.0, (s, v) => s + v) / values.length;
 
           final activeIdx = _selectedIndex != null &&
                   _selectedIndex! < points.length
@@ -469,6 +552,12 @@ class _HistoryCardState extends State<_HistoryCard> {
           final chartColor = pctChange.abs() < 0.005
               ? clay
               : (pctChange > 0 ? olive : statusRed);
+
+          final showFarmerCost = widget.farmerCostPerKg > 5000 &&
+              widget.farmerCostPerKg >= minValue * 0.5 &&
+              widget.farmerCostPerKg <= maxValue * 1.5;
+
+          const double yAxisWidth = 44;
 
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -485,8 +574,8 @@ class _HistoryCardState extends State<_HistoryCard> {
                           Text(
                             '${formatVnd(displayPoint.price)} đ/kg',
                             style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
+                              fontSize: 17,
+                              fontWeight: FontWeight.w800,
                               color: ink,
                             ),
                           ),
@@ -498,7 +587,7 @@ class _HistoryCardState extends State<_HistoryCard> {
                   ),
                 ],
               ),
-              const SizedBox(height: 3),
+              const SizedBox(height: 4),
               Row(
                 children: [
                   Expanded(
@@ -506,27 +595,28 @@ class _HistoryCardState extends State<_HistoryCard> {
                       '${_frame.isIntraday ? 'TC' : 'Mở khung'} ${formatVnd(refBaseline)} · ${formatSignedVnd(diffAmount)} đ',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 9.5, color: muted),
+                      style: const TextStyle(fontSize: 10, color: muted),
                     ),
                   ),
-                  const SizedBox(width: 6),
-                  Text(
-                    'cao ${formatVnd(maxValue)} · thấp ${formatVnd(minValue)}',
-                    style: const TextStyle(fontSize: 9, color: graphite),
-                  ),
+                  if (_selectedIndex != null)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 7, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: claySoft,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        displayPoint.detailLabel,
+                        style: const TextStyle(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w700,
+                          color: clayDeep,
+                        ),
+                      ),
+                    ),
                 ],
               ),
-              if (_selectedIndex != null) ...[
-                const SizedBox(height: 4),
-                Text(
-                  'Mốc ${displayPoint.detailLabel}: ${formatVnd(displayPoint.price)} đ/kg',
-                  style: TextStyle(
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w600,
-                    color: chartColor,
-                  ),
-                ),
-              ],
               const SizedBox(height: 10),
               Container(
                 padding: const EdgeInsets.all(2),
@@ -546,7 +636,7 @@ class _HistoryCardState extends State<_HistoryCard> {
                           behavior: HitTestBehavior.opaque,
                           child: AnimatedContainer(
                             duration: const Duration(milliseconds: 140),
-                            padding: const EdgeInsets.symmetric(vertical: 5),
+                            padding: const EdgeInsets.symmetric(vertical: 6),
                             decoration: BoxDecoration(
                               color: _frame == f ? clayDeep : Colors.transparent,
                               borderRadius: BorderRadius.circular(8),
@@ -555,7 +645,7 @@ class _HistoryCardState extends State<_HistoryCard> {
                               f.label,
                               textAlign: TextAlign.center,
                               style: TextStyle(
-                                fontSize: 10,
+                                fontSize: 10.5,
                                 fontWeight: FontWeight.w700,
                                 color: _frame == f ? surfaceLift : muted,
                               ),
@@ -569,27 +659,41 @@ class _HistoryCardState extends State<_HistoryCard> {
               const SizedBox(height: 12),
               LayoutBuilder(
                 builder: (context, constraints) {
-                  return GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTapDown: (d) => _updateSelection(
-                      d.localPosition.dx,
-                      constraints.maxWidth,
+                  final plotWidth =
+                      (constraints.maxWidth - yAxisWidth).clamp(40.0, 2000.0);
+                  return MouseRegion(
+                    onHover: (e) => _updateSelection(
+                      e.localPosition.dx,
+                      plotWidth,
                       points.length,
                     ),
-                    onHorizontalDragUpdate: (d) => _updateSelection(
-                      d.localPosition.dx,
-                      constraints.maxWidth,
-                      points.length,
-                    ),
-                    child: SizedBox(
-                      height: 106,
-                      width: double.infinity,
-                      child: CustomPaint(
-                        painter: _StockPriceChartPainter(
-                          prices: points.map((p) => p.price).toList(),
-                          referencePrice: refBaseline,
-                          lineColor: chartColor,
-                          selectedIndex: activeIdx,
+                    onExit: (_) => setState(() => _selectedIndex = null),
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTapDown: (d) => _updateSelection(
+                        d.localPosition.dx,
+                        plotWidth,
+                        points.length,
+                      ),
+                      onHorizontalDragUpdate: (d) => _updateSelection(
+                        d.localPosition.dx,
+                        plotWidth,
+                        points.length,
+                      ),
+                      child: SizedBox(
+                        height: 184,
+                        width: double.infinity,
+                        child: CustomPaint(
+                          painter: _StockPriceChartPainter(
+                            points: points,
+                            referencePrice: refBaseline,
+                            farmerCostPerKg:
+                                showFarmerCost ? widget.farmerCostPerKg : null,
+                            lineColor: chartColor,
+                            selectedIndex: activeIdx,
+                            showTooltip: _selectedIndex != null,
+                            yAxisWidth: yAxisWidth,
+                          ),
                         ),
                       ),
                     ),
@@ -597,19 +701,88 @@ class _HistoryCardState extends State<_HistoryCard> {
                 },
               ),
               const SizedBox(height: 6),
-              Row(
+              Padding(
+                padding: const EdgeInsets.only(right: yAxisWidth),
+                child: Row(
+                  children: [
+                    Text(
+                      points.first.axisLabel,
+                      style: const TextStyle(fontSize: 9.5, color: muted),
+                    ),
+                    if (points.length >= 4) ...[
+                      const Spacer(),
+                      Text(
+                        points[points.length ~/ 2].axisLabel,
+                        style: const TextStyle(fontSize: 9.5, color: muted),
+                      ),
+                    ],
+                    const Spacer(),
+                    Text(
+                      points.last.axisLabel,
+                      style: const TextStyle(fontSize: 9.5, color: muted),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+              const Divider(height: 1),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
                 children: [
-                  Text(
-                    points.first.axisLabel,
-                    style: const TextStyle(fontSize: 9, color: muted),
+                  _StatChip(label: 'cao ${formatVnd(maxValue)}', color: olive),
+                  _StatChip(
+                    label: 'thấp ${formatVnd(minValue)}',
+                    color: statusRed,
                   ),
-                  const Spacer(),
-                  Text(
-                    points.last.axisLabel,
-                    style: const TextStyle(fontSize: 9, color: muted),
+                  _StatChip(label: 'TB ${formatVnd(avgValue)}', color: ink),
+                  _StatChip(
+                    label: 'biên ${formatVnd(maxValue - minValue)}',
+                    color: clay,
                   ),
                 ],
               ),
+              if (widget.farmerCostPerKg > 5000) ...[
+                const SizedBox(height: 8),
+                Container(
+                  width: double.infinity,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: displayPoint.price >= widget.farmerCostPerKg
+                        ? softGreen
+                        : sandTint,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: hairline),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        displayPoint.price >= widget.farmerCostPerKg
+                            ? Icons.trending_up_rounded
+                            : Icons.info_outline_rounded,
+                        size: 14,
+                        color: displayPoint.price >= widget.farmerCostPerKg
+                            ? olive
+                            : amber,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          'Giá vốn vụ hiện tại: ${formatVnd(widget.farmerCostPerKg)} đ/kg · '
+                          'Lãi gộp ước tính: ${formatSignedVnd(displayPoint.price - widget.farmerCostPerKg)} đ/kg',
+                          style: const TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                            color: ink,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ],
           );
         },
@@ -618,68 +791,143 @@ class _HistoryCardState extends State<_HistoryCard> {
   }
 }
 
+class _StatChip extends StatelessWidget {
+  const _StatChip({required this.label, required this.color});
+
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: sandTint,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.w600,
+          color: color,
+        ),
+      ),
+    );
+  }
+}
+
 class _StockPriceChartPainter extends CustomPainter {
   const _StockPriceChartPainter({
-    required this.prices,
+    required this.points,
     required this.referencePrice,
+    required this.farmerCostPerKg,
     required this.lineColor,
     required this.selectedIndex,
+    required this.showTooltip,
+    required this.yAxisWidth,
   });
 
-  final List<double> prices;
+  final List<_ChartPoint> points;
   final double referencePrice;
+  final double? farmerCostPerKg;
   final Color lineColor;
   final int selectedIndex;
+  final bool showTooltip;
+  final double yAxisWidth;
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (prices.isEmpty) return;
+    if (points.isEmpty) return;
 
-    final allVals = <double>[...prices, if (referencePrice > 0) referencePrice];
-    final minVal = allVals.reduce((a, b) => a < b ? a : b);
-    final maxVal = allVals.reduce((a, b) => a > b ? a : b);
+    final plotW = (size.width - yAxisWidth).clamp(1.0, size.width);
+    final prices = points.map((p) => p.price).toList();
+    final allVals = <double>[
+      ...prices,
+      if (referencePrice > 0) referencePrice,
+      if (farmerCostPerKg != null && farmerCostPerKg! > 0) farmerCostPerKg!,
+    ];
+    final rawMin = allVals.reduce(math.min);
+    final rawMax = allVals.reduce(math.max);
+    final padSpan = ((rawMax - rawMin).abs() < 1 ? 1000.0 : (rawMax - rawMin)) *
+        0.12;
+    final minVal = math.max(0.0, rawMin - padSpan);
+    final maxVal = rawMax + padSpan;
     final range = (maxVal - minVal).abs() < 1 ? 1.0 : maxVal - minVal;
 
-    const topPad = 8.0;
-    const bottomPad = 8.0;
+    const topPad = 14.0;
+    const bottomPad = 10.0;
     final drawH = (size.height - topPad - bottomPad).clamp(1.0, size.height);
 
     double yFor(double v) =>
         topPad + drawH * (1.0 - ((v - minVal) / range).clamp(0.0, 1.0));
 
-    // Vẽ đường tham chiếu (TC) dạng nét đứt giống bảng chứng khoán.
-    if (referencePrice > 0) {
-      final refY = yFor(referencePrice);
-      final dashPaint = Paint()
-        ..color = clay.withValues(alpha: 0.45)
-        ..strokeWidth = 1.0
-        ..style = PaintingStyle.stroke;
-      const dashWidth = 4.0;
-      const dashGap = 3.0;
-      var x = 0.0;
-      while (x < size.width) {
-        final end = (x + dashWidth).clamp(0.0, size.width);
-        canvas.drawLine(Offset(x, refY), Offset(end, refY), dashPaint);
-        x += dashWidth + dashGap;
-      }
+    // 1. Horizontal grid + Y-axis labels
+    final gridPaint = Paint()
+      ..color = hairline
+      ..strokeWidth = 0.9;
+    const ticks = 4;
+    for (var i = 0; i < ticks; i++) {
+      final frac = i / (ticks - 1);
+      final val = minVal + (maxVal - minVal) * (1.0 - frac);
+      final y = yFor(val);
+      canvas.drawLine(Offset(0, y), Offset(plotW, y), gridPaint);
+      _drawLabel(
+        canvas,
+        _formatCompactPrice(val),
+        Offset(plotW + 6, y - 6),
+        const TextStyle(fontSize: 9, color: muted, fontWeight: FontWeight.w500),
+      );
     }
 
+    // 2. Dashed reference baseline (TC)
+    if (referencePrice > 0) {
+      _drawDashedLine(
+        canvas,
+        yFor(referencePrice),
+        plotW,
+        clay.withValues(alpha: 0.45),
+      );
+    }
+
+    // 3. Farmer break-even comparison line
+    if (farmerCostPerKg != null && farmerCostPerKg! > 0) {
+      _drawDashedLine(
+        canvas,
+        yFor(farmerCostPerKg!),
+        plotW,
+        amber.withValues(alpha: 0.85),
+      );
+    }
+
+    // 4. Compute smooth Catmull-Rom cubic Bezier curve + gradient fill
     final count = prices.length;
     final offsets = <Offset>[];
     for (var i = 0; i < count; i++) {
-      final x = count == 1 ? size.width / 2 : (i / (count - 1)) * size.width;
+      final x = count == 1 ? plotW / 2 : (i / (count - 1)) * plotW;
       offsets.add(Offset(x, yFor(prices[i])));
     }
 
     if (offsets.length >= 2) {
       final linePath = Path()..moveTo(offsets.first.dx, offsets.first.dy);
-      for (var i = 1; i < offsets.length; i++) {
-        linePath.lineTo(offsets[i].dx, offsets[i].dy);
+      for (var i = 0; i < offsets.length - 1; i++) {
+        final p0 = i > 0 ? offsets[i - 1] : offsets[i];
+        final p1 = offsets[i];
+        final p2 = offsets[i + 1];
+        final p3 = i + 2 < offsets.length ? offsets[i + 2] : offsets[i + 1];
+
+        final c1x = p1.dx + (p2.dx - p0.dx) / 6;
+        final c1y = (p1.dy + (p2.dy - p0.dy) / 6)
+            .clamp(topPad, size.height - bottomPad);
+        final c2x = p2.dx - (p3.dx - p1.dx) / 6;
+        final c2y = (p2.dy - (p3.dy - p1.dy) / 6)
+            .clamp(topPad, size.height - bottomPad);
+        linePath.cubicTo(c1x, c1y, c2x, c2y, p2.dx, p2.dy);
       }
 
       final fillPath = Path.from(linePath)
-        ..lineTo(offsets.last.dx, size.height)
-        ..lineTo(offsets.first.dx, size.height)
+        ..lineTo(offsets.last.dx, size.height - bottomPad)
+        ..lineTo(offsets.first.dx, size.height - bottomPad)
         ..close();
 
       final fillPaint = Paint()
@@ -687,15 +935,15 @@ class _StockPriceChartPainter extends CustomPainter {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
-            lineColor.withValues(alpha: 0.22),
-            lineColor.withValues(alpha: 0.0),
+            lineColor.withValues(alpha: 0.28),
+            lineColor.withValues(alpha: 0.01),
           ],
-        ).createShader(Rect.fromLTWH(0, 0, size.width, size.height));
+        ).createShader(Rect.fromLTWH(0, topPad, plotW, drawH));
       canvas.drawPath(fillPath, fillPaint);
 
       final strokePaint = Paint()
         ..color = lineColor
-        ..strokeWidth = 2.0
+        ..strokeWidth = 2.4
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round
         ..style = PaintingStyle.stroke
@@ -703,11 +951,12 @@ class _StockPriceChartPainter extends CustomPainter {
       canvas.drawPath(linePath, strokePaint);
     }
 
+    // 5. Crosshair + active dot + floating tooltip
     final activeIdx = selectedIndex.clamp(0, offsets.length - 1);
     final active = offsets[activeIdx];
     final guidePaint = Paint()
-      ..color = lineColor.withValues(alpha: 0.3)
-      ..strokeWidth = 1.0;
+      ..color = lineColor.withValues(alpha: showTooltip ? 0.55 : 0.28)
+      ..strokeWidth = 1.1;
     canvas.drawLine(
       Offset(active.dx, topPad),
       Offset(active.dx, size.height - bottomPad),
@@ -715,22 +964,85 @@ class _StockPriceChartPainter extends CustomPainter {
     );
     canvas.drawCircle(
       active,
-      4.5,
-      Paint()..color = surfaceLift,
+      6.0,
+      Paint()..color = lineColor.withValues(alpha: 0.2),
     );
-    canvas.drawCircle(
-      active,
-      3.0,
-      Paint()..color = lineColor,
-    );
+    canvas.drawCircle(active, 4.2, Paint()..color = surfaceLift);
+    canvas.drawCircle(active, 2.8, Paint()..color = lineColor);
+
+    if (showTooltip) {
+      final point = points[activeIdx];
+      final text = '${point.axisLabel} · ${formatVnd(point.price)} đ';
+      final tp = TextPainter(
+        text: TextSpan(
+          text: text,
+          style: const TextStyle(
+            color: surfaceLift,
+            fontSize: 9.5,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        textDirection: ui.TextDirection.ltr,
+      )..layout();
+
+      const padH = 8.0;
+      const padV = 4.0;
+      final boxW = tp.width + padH * 2;
+      final boxH = tp.height + padV * 2;
+      final boxX =
+          (active.dx - boxW / 2).clamp(0.0, math.max(0.0, plotW - boxW)).toDouble();
+      final boxY = active.dy - boxH - 10 >= 0
+          ? active.dy - boxH - 10
+          : active.dy + 10;
+
+      final rect = RRect.fromRectAndRadius(
+        Rect.fromLTWH(boxX, boxY, boxW, boxH),
+        const Radius.circular(6),
+      );
+      canvas.drawRRect(rect, Paint()..color = ink.withValues(alpha: 0.92));
+      tp.paint(canvas, Offset(boxX + padH, boxY + padV));
+    }
+  }
+
+  void _drawDashedLine(Canvas canvas, double y, double width, Color color) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 1.0
+      ..style = PaintingStyle.stroke;
+    const dashW = 4.0;
+    const dashG = 3.0;
+    var x = 0.0;
+    while (x < width) {
+      final end = math.min(x + dashW, width);
+      canvas.drawLine(Offset(x, y), Offset(end, y), paint);
+      x += dashW + dashG;
+    }
+  }
+
+  void _drawLabel(Canvas canvas, String text, Offset offset, TextStyle style) {
+    final tp = TextPainter(
+      text: TextSpan(text: text, style: style),
+      textDirection: ui.TextDirection.ltr,
+    )..layout();
+    tp.paint(canvas, offset);
+  }
+
+  String _formatCompactPrice(double val) {
+    if (val >= 1000) {
+      final k = val / 1000.0;
+      return '${k.toStringAsFixed(k >= 100 ? 0 : 1).replaceAll('.', ',')}k';
+    }
+    return val.round().toString();
   }
 
   @override
   bool shouldRepaint(covariant _StockPriceChartPainter oldDelegate) =>
-      oldDelegate.prices != prices ||
+      oldDelegate.points != points ||
       oldDelegate.referencePrice != referencePrice ||
+      oldDelegate.farmerCostPerKg != farmerCostPerKg ||
       oldDelegate.lineColor != lineColor ||
-      oldDelegate.selectedIndex != selectedIndex;
+      oldDelegate.selectedIndex != selectedIndex ||
+      oldDelegate.showTooltip != showTooltip;
 }
 
 class _AllSources extends StatelessWidget {

@@ -335,5 +335,89 @@ void main() {
       expect(history[2].date, DateTime(2026, 11, 22));
       expect(history[2].price, 71200.0);
     });
+
+    test('parses api.chocaphe.vn/v1/prices domestic, Robusta, Arabica, and AI note', () async {
+      final mockClient = MockClient((request) async {
+        return http.Response.bytes(
+          utf8.encode(
+            jsonEncode({
+              'data': {
+                'date': '2026-12-31',
+                'ai_analysis': 'Giá nội địa giữ ổn định.',
+                'domestic_price': {
+                  'average_price': '112,000',
+                  'price_change': '+500',
+                  'item': [
+                    {
+                      'market': 'Đắk Lắk',
+                      'average_price': '112,500',
+                      'price_change': '+500',
+                    },
+                    {
+                      'market': 'Lâm Đồng',
+                      'average_price': '111,500',
+                      'price_change': '-200',
+                    },
+                    {
+                      'market': 'Hồ tiêu',
+                      'average_price': '140,000',
+                      'price_change': '0',
+                    },
+                    {
+                      'market': 'Tỷ giá USD/VND',
+                      'average_price': '25,400',
+                      'price_change': '+10',
+                    },
+                  ],
+                },
+                'international_price': {
+                  'coffee_liffe': [
+                    {
+                      'Month': '01/27',
+                      'Ask': '4,500',
+                      'Previous': '4,400',
+                      'PtcChange': '+2.27%',
+                      'Open': '4,420',
+                      'High': '4,520',
+                      'Low': '4,390',
+                    },
+                  ],
+                  'coffee_ice': [
+                    {
+                      'Month': '03/27',
+                      'Ask': '300.00',
+                      'Previous': '295.00',
+                      'PtcChange': '+1.69%',
+                      'Open': '296.00',
+                      'High': '302.00',
+                      'Low': '294.00',
+                    },
+                  ],
+                },
+              },
+            }),
+          ),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      });
+
+      final api = BuonMaThuotCoffeePriceApi(client: mockClient);
+      final sources = await api.fetchSources();
+
+      final bmt = sources.firstWhere((s) => s.id == 'bmt-farmgate');
+      expect(bmt.description, contains('Giá nội địa giữ ổn định.'));
+      expect(bmt.quotes.map((q) => q.region).toList(), ['Đắk Lắk', 'Lâm Đồng']);
+      expect(bmt.quotes[0].price, 112500.0);
+      expect(bmt.quotes[0].effectiveChangeAmount, 500.0);
+      expect(bmt.quotes[1].price, 111500.0);
+      expect(bmt.quotes[1].effectiveChangeAmount, -200.0);
+
+      final robusta = sources.firstWhere((s) => s.id == 'ice-robusta');
+      expect(robusta.mainQuote?.price, 114300.0);
+
+      final arabica = sources.firstWhere((s) => s.id == 'ice-arabica');
+      expect(arabica.mainQuote?.price, 167992.0);
+    });
   });
 }

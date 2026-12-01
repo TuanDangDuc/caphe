@@ -60,7 +60,7 @@ class _AppShellState extends State<AppShell> {
         'Thu hoạch', Icons.agriculture_outlined, Icons.agriculture_rounded),
     _Destination(
         'Bán & chốt', Icons.receipt_long_outlined, Icons.receipt_long_rounded),
-    _Destination('Đối tác & Ký gửi', Icons.handshake_outlined, Icons.handshake_rounded),
+    _Destination('Đại lý', Icons.handshake_outlined, Icons.handshake_rounded),
     _Destination('Cài đặt', Icons.settings_outlined, Icons.settings_rounded),
   ];
 
@@ -215,7 +215,7 @@ class _BottomBar extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontSize: 9,
+                fontSize: 10,
                 fontWeight: active ? FontWeight.w700 : FontWeight.w500,
                 color: active ? clayDeep : muted,
               ),

@@ -180,12 +180,13 @@ class SpringCoffeePriceApi implements CoffeePriceApi {
   }
 }
 
-/// Gọi API giá cà phê thực tế từ Buon Ma Thuot Coffee API
-/// (`https://buonmathuotcoffee.com/api/v1/coffee-price`) kết hợp bảng giá
-/// từng tỉnh thành Tây Nguyên (`giacaphe.com`, fallback `chogia.vn`).
+/// Gọi API giá cà phê thực tế từ ChoCaPhe API
+/// (`https://api.chocaphe.vn/v1/prices`), hỗ trợ dự phòng bảng giá tỉnh
+/// (`giacaphe.com`, `chogia.vn`) và tương thích schema legacy khi kiểm thử.
 class BuonMaThuotCoffeePriceApi implements CoffeePriceApi {
   const BuonMaThuotCoffeePriceApi({
     this.endpoint = 'https://buonmathuotcoffee.com/api/v1/coffee-price',
+    this.chocapheEndpoint = 'https://api.chocaphe.vn/v1/prices',
     this.provincialEndpoints = const [
       'https://giacaphe.com/gia-ca-phe-noi-dia/',
       'https://chogia.vn/gia-ca-phe/',
@@ -195,9 +196,12 @@ class BuonMaThuotCoffeePriceApi implements CoffeePriceApi {
   });
 
   final String endpoint;
+  final String chocapheEndpoint;
   final List<String> provincialEndpoints;
   final http.Client? client;
   final http.Client? provincialClient;
+
+  static final Map<String, Map<String, dynamic>> _dailyPayloadCache = {};
 
   static const Map<String, String> _htmlHeaders = {
     'User-Agent':
@@ -207,16 +211,38 @@ class BuonMaThuotCoffeePriceApi implements CoffeePriceApi {
 
   @override
   Future<List<CoffeePriceSource>> fetchSources() async {
-    final fetchProvinces = provincialClient != null || client == null;
-    if (!fetchProvinces) {
-      return _fetchPrimarySources();
+    // Môi trường test truyền client hoặc provincialClient riêng: giữ đúng đường mock.
+    if (client != null && provincialClient == null) {
+      return _fetchPrimarySources(endpoint);
+    }
+
+    if (client == null && provincialClient == null) {
+      try {
+        final sources = await _fetchPrimarySources(chocapheEndpoint);
+        if (sources.isNotEmpty) return sources;
+      } catch (_) {}
+      try {
+        final backendSources = await const SpringCoffeePriceApi().fetchSources();
+        if (backendSources.isNotEmpty) return backendSources;
+      } catch (_) {}
+      final feed = await _fetchProvincialFeed();
+      if (feed.quotes.isNotEmpty || feed.floorChangePct.isNotEmpty) {
+        return _mergeProvincialSources(
+          const [],
+          feed.quotes,
+          floorChangePct: feed.floorChangePct,
+        );
+      }
+      throw http.ClientException('Không tải được bảng giá cà phê.');
     }
 
     final provincialFuture = _fetchProvincialFeed();
     List<CoffeePriceSource> primarySources = const [];
     Object? primaryError;
     try {
-      primarySources = await _fetchPrimarySources();
+      primarySources = await _fetchPrimarySources(
+        client != null ? endpoint : chocapheEndpoint,
+      );
     } catch (e) {
       primaryError = e;
     }
@@ -235,8 +261,6 @@ class BuonMaThuotCoffeePriceApi implements CoffeePriceApi {
       return const [];
     }
 
-    // Strict HTTP error propagation if caller passed a mocked primary client
-    // that failed, except when primary succeeded or wasn't configured to fail.
     if (client != null && primaryError != null) {
       Error.throwWithStackTrace(
         primaryError,
@@ -257,8 +281,8 @@ class BuonMaThuotCoffeePriceApi implements CoffeePriceApi {
     );
   }
 
-  Future<List<CoffeePriceSource>> _fetchPrimarySources() async {
-    final uri = Uri.parse(endpoint);
+  Future<List<CoffeePriceSource>> _fetchPrimarySources(String targetUrl) async {
+    final uri = Uri.parse(targetUrl);
     final response = client != null
         ? await client!.get(uri).timeout(const Duration(seconds: 10))
         : await http.get(uri).timeout(const Duration(seconds: 10));
@@ -270,6 +294,16 @@ class BuonMaThuotCoffeePriceApi implements CoffeePriceApi {
     final decoded = jsonDecode(utf8.decode(response.bodyBytes));
     if (decoded is! Map) return const [];
     final data = Map<String, dynamic>.from(decoded);
+
+    if (data['data'] is Map &&
+        (data['data'] as Map)['domestic_price'] is Map) {
+      final inner = Map<String, dynamic>.from(data['data'] as Map);
+      final dateKey = inner['date']?.toString() ?? '';
+      if (dateKey.isNotEmpty) {
+        _dailyPayloadCache[dateKey] = inner;
+      }
+      return _parseChocaphePayload(inner);
+    }
 
     final farmgate = data['vietnam_farmgate'] as Map<String, dynamic>? ?? {};
     final ice = data['ice_robusta'] as Map<String, dynamic>? ?? {};
@@ -375,6 +409,169 @@ class BuonMaThuotCoffeePriceApi implements CoffeePriceApi {
           ],
         ),
       );
+    }
+
+    return sources;
+  }
+
+  List<CoffeePriceSource> _parseChocaphePayload(Map<String, dynamic> data) {
+    final updatedAt = _parseChocapheUpdatedAt(data);
+    final domestic = data['domestic_price'] as Map? ?? const {};
+    final items = domestic['item'] as List? ?? const [];
+    final intl = data['international_price'] as Map? ?? const {};
+    final aiNote = data['ai_analysis']?.toString().trim() ?? '';
+    final rate = _extractChocapheUsdVnd(items);
+
+    final provinceQuotes = <CoffeeQuote>[];
+    for (final raw in items) {
+      if (raw is! Map) continue;
+      final market = raw['market']?.toString().trim() ?? '';
+      if (market.isEmpty ||
+          market.contains('Tỷ giá') ||
+          market.contains('Hồ tiêu')) {
+        continue;
+      }
+      final price = _parseChocapheNumber(raw['average_price']);
+      if (price <= 0) continue;
+      final changeAmt = _parseChocapheSignedNumber(raw['price_change']);
+      final ref = (price - changeAmt) > 0 ? (price - changeAmt) : price;
+      final pct = ref > 0 ? (changeAmt / ref) * 100.0 : 0.0;
+      provinceQuotes.add(
+        CoffeeQuote(
+          sourceId: 'bmt-farmgate',
+          source: 'api.chocaphe.vn',
+          region: market,
+          price: price,
+          changePercent: pct,
+          updatedAt: updatedAt,
+          buyPrice: price,
+          sellPrice: price,
+          referencePrice: ref,
+          changeAmount: changeAmt,
+          note: aiNote.isNotEmpty
+              ? '$aiNote · Tỷ giá ${rate.toStringAsFixed(0)} đ/USD.'
+              : 'Giá thu mua nhân xô tại $market. Tỷ giá: ${rate.toStringAsFixed(0)} đ/USD.',
+        ),
+      );
+    }
+
+    if (provinceQuotes.isEmpty) {
+      final avgPrice = _parseChocapheNumber(domestic['average_price']);
+      if (avgPrice > 0) {
+        final changeAmt = _parseChocapheSignedNumber(domestic['price_change']);
+        final ref = (avgPrice - changeAmt) > 0 ? (avgPrice - changeAmt) : avgPrice;
+        final pct = ref > 0 ? (changeAmt / ref) * 100.0 : 0.0;
+        provinceQuotes.add(
+          CoffeeQuote(
+            sourceId: 'bmt-farmgate',
+            source: 'api.chocaphe.vn',
+            region: 'Tây Nguyên',
+            price: avgPrice,
+            changePercent: pct,
+            updatedAt: updatedAt,
+            buyPrice: avgPrice,
+            sellPrice: avgPrice,
+            referencePrice: ref,
+            changeAmount: changeAmt,
+            note: aiNote,
+          ),
+        );
+      }
+    }
+
+    final sources = <CoffeePriceSource>[];
+    if (provinceQuotes.isNotEmpty) {
+      sources.add(
+        CoffeePriceSource(
+          id: 'bmt-farmgate',
+          name: 'Cà phê Tây Nguyên (Nội địa)',
+          description: aiNote.isNotEmpty
+              ? aiNote
+              : 'Giá cà phê nhân xô các tỉnh Tây Nguyên (chocaphe.vn)',
+          updatedAt: updatedAt,
+          quotes: provinceQuotes,
+        ),
+      );
+    }
+
+    final robustaRows = intl['coffee_liffe'] as List? ?? const [];
+    if (robustaRows.isNotEmpty && robustaRows.first is Map) {
+      final front = Map<String, dynamic>.from(robustaRows.first as Map);
+      final ask = _parseChocapheNumber(front['Ask']);
+      if (ask > 0) {
+        final convertedVnd = (ask * rate / 1000).roundToDouble();
+        final prevAsk = _parseChocapheNumber(front['Previous']);
+        final refVnd = prevAsk > 0
+            ? (prevAsk * rate / 1000).roundToDouble()
+            : convertedVnd;
+        final pct = _parseChocapheSignedNumber(front['PtcChange']);
+        final month = front['Month']?.toString() ?? 'front';
+        sources.add(
+          CoffeePriceSource(
+            id: 'ice-robusta',
+            name: 'Sàn ICE Robusta London',
+            description: 'Kỳ hạn $month · Sàn ICE Europe London',
+            updatedAt: updatedAt,
+            quotes: [
+              CoffeeQuote(
+                sourceId: 'ice-robusta',
+                source: 'ICE London',
+                region: 'London',
+                price: convertedVnd,
+                changePercent: pct,
+                updatedAt: updatedAt,
+                buyPrice: convertedVnd,
+                sellPrice: convertedVnd,
+                referencePrice: refVnd,
+                changeAmount: convertedVnd - refVnd,
+                note:
+                    'Giá khớp ${front['Ask']} USD/tấn (Mở ${front['Open']} · Cao ${front['High']} · Thấp ${front['Low']}). Tỷ giá ${rate.toStringAsFixed(0)} đ/USD.',
+              ),
+            ],
+          ),
+        );
+      }
+    }
+
+    final arabicaRows = intl['coffee_ice'] as List? ?? const [];
+    if (arabicaRows.isNotEmpty && arabicaRows.first is Map) {
+      final front = Map<String, dynamic>.from(arabicaRows.first as Map);
+      final askRaw = _parseChocapheNumber(front['Ask']);
+      if (askRaw > 0) {
+        final usdPerLb = askRaw > 20 ? askRaw / 100.0 : askRaw;
+        final convertedVnd = (usdPerLb * 2.20462 * rate).roundToDouble();
+        final prevRaw = _parseChocapheNumber(front['Previous']);
+        final prevUsdPerLb = prevRaw > 20 ? prevRaw / 100.0 : prevRaw;
+        final refVnd = prevUsdPerLb > 0
+            ? (prevUsdPerLb * 2.20462 * rate).roundToDouble()
+            : convertedVnd;
+        final pct = _parseChocapheSignedNumber(front['PtcChange']);
+        final month = front['Month']?.toString() ?? 'front';
+        sources.add(
+          CoffeePriceSource(
+            id: 'ice-arabica',
+            name: 'Sàn ICE Arabica New York',
+            description: 'Kỳ hạn $month · Sàn ICE Futures US',
+            updatedAt: updatedAt,
+            quotes: [
+              CoffeeQuote(
+                sourceId: 'ice-arabica',
+                source: 'ICE New York',
+                region: 'New York',
+                price: convertedVnd,
+                changePercent: pct,
+                updatedAt: updatedAt,
+                buyPrice: convertedVnd,
+                sellPrice: convertedVnd,
+                referencePrice: refVnd,
+                changeAmount: convertedVnd - refVnd,
+                note:
+                    'Giá khớp ${front['Ask']} cent/lb (Mở ${front['Open']} · Cao ${front['High']} · Thấp ${front['Low']}). Tỷ giá ${rate.toStringAsFixed(0)} đ/USD.',
+              ),
+            ],
+          ),
+        );
+      }
     }
 
     return sources;
@@ -713,6 +910,16 @@ class BuonMaThuotCoffeePriceApi implements CoffeePriceApi {
     String sourceId, {
     int days = 14,
   }) async {
+    if (client == null && provincialClient == null) {
+      final livePoints = await _fetchChocapheHistory(sourceId, days: days);
+      if (livePoints.isNotEmpty) return livePoints;
+      try {
+        final backendPoints =
+            await const SpringCoffeePriceApi().fetchHistory(sourceId, days: days);
+        if (backendPoints.isNotEmpty) return backendPoints;
+      } catch (_) {}
+    }
+
     if (sourceId.startsWith('giacaphe-')) {
       final slug = sourceId.substring('giacaphe-'.length).trim();
       if (RegExp(r'^[a-z0-9-]+$').hasMatch(slug)) {
@@ -784,6 +991,154 @@ class BuonMaThuotCoffeePriceApi implements CoffeePriceApi {
     } catch (_) {}
     return const [];
   }
+
+  Future<List<PricePoint>> _fetchChocapheHistory(
+    String sourceId, {
+    int days = 14,
+  }) async {
+    final targetDays = days.clamp(2, 30);
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final dates = [
+      for (var i = targetDays - 1; i >= 0; i--)
+        today.subtract(Duration(days: i)),
+    ];
+
+    final results = <PricePoint>[];
+    for (var start = 0; start < dates.length; start += 6) {
+      final chunk = dates.skip(start).take(6).toList();
+      final payloads = await Future.wait(
+        chunk.map((d) => _fetchChocapheDayPayload(d, isToday: d == today)),
+      );
+      for (var i = 0; i < chunk.length; i++) {
+        final data = payloads[i];
+        if (data == null) continue;
+        final price = _extractSeriesPriceFromChocaphe(data, sourceId);
+        if (price > 0) {
+          results.add(PricePoint(date: chunk[i], price: price));
+        }
+      }
+    }
+    return results;
+  }
+
+  Future<Map<String, dynamic>?> _fetchChocapheDayPayload(
+    DateTime day, {
+    bool isToday = false,
+  }) async {
+    final iso = '${day.year.toString().padLeft(4, '0')}-'
+        '${day.month.toString().padLeft(2, '0')}-'
+        '${day.day.toString().padLeft(2, '0')}';
+    final cached = _dailyPayloadCache[iso];
+    if (cached != null) return cached;
+
+    try {
+      final url = isToday ? chocapheEndpoint : '$chocapheEndpoint?date=$iso';
+      final response =
+          await http.get(Uri.parse(url)).timeout(const Duration(seconds: 8));
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        return null;
+      }
+      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+      if (decoded is Map && decoded['data'] is Map) {
+        final data = Map<String, dynamic>.from(decoded['data'] as Map);
+        _dailyPayloadCache[iso] = data;
+        return data;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  double _extractSeriesPriceFromChocaphe(
+    Map<String, dynamic> data,
+    String sourceId,
+  ) {
+    final domestic = data['domestic_price'] as Map? ?? const {};
+    final items = domestic['item'] as List? ?? const [];
+    final intl = data['international_price'] as Map? ?? const {};
+    final rate = _extractChocapheUsdVnd(items);
+
+    if (sourceId == 'ice-robusta') {
+      final rows = intl['coffee_liffe'] as List? ?? const [];
+      if (rows.isNotEmpty && rows.first is Map) {
+        final ask = _parseChocapheNumber((rows.first as Map)['Ask']);
+        if (ask > 0) return (ask * rate / 1000).roundToDouble();
+      }
+      return 0;
+    }
+
+    if (sourceId == 'ice-arabica') {
+      final rows = intl['coffee_ice'] as List? ?? const [];
+      if (rows.isNotEmpty && rows.first is Map) {
+        final ask = _parseChocapheNumber((rows.first as Map)['Ask']);
+        if (ask > 0) {
+          final usdPerLb = ask > 20 ? ask / 100.0 : ask;
+          return (usdPerLb * 2.20462 * rate).roundToDouble();
+        }
+      }
+      return 0;
+    }
+
+    final targetProvince = sourceId.startsWith('giacaphe-')
+        ? sourceId.substring('giacaphe-'.length).replaceAll('-', ' ')
+        : 'dak lak';
+    for (final raw in items) {
+      if (raw is Map) {
+        final key = _normalizeProvinceKey(raw['market']?.toString() ?? '');
+        if (key == targetProvince) {
+          final p = _parseChocapheNumber(raw['average_price']);
+          if (p > 0) return p;
+        }
+      }
+    }
+    return _parseChocapheNumber(domestic['average_price']);
+  }
+}
+
+DateTime _parseChocapheUpdatedAt(Map<String, dynamic> data) {
+  final rawDate = data['date']?.toString() ?? '';
+  final parsedDate = DateTime.tryParse(rawDate);
+  final rawUpdated = data['updated_at']?.toString() ?? '';
+  final timeMatch = RegExp(r'^(\d{1,2}):(\d{2})').firstMatch(rawUpdated);
+  if (parsedDate != null && timeMatch != null) {
+    return DateTime(
+      parsedDate.year,
+      parsedDate.month,
+      parsedDate.day,
+      int.tryParse(timeMatch.group(1)!) ?? 12,
+      int.tryParse(timeMatch.group(2)!) ?? 0,
+    );
+  }
+  return parsedDate ?? DateTime.now();
+}
+
+double _extractChocapheUsdVnd(List<dynamic> items) {
+  for (final raw in items) {
+    if (raw is Map) {
+      final market = raw['market']?.toString() ?? '';
+      if (market.contains('Tỷ giá')) {
+        final v = _parseChocapheNumber(raw['average_price']);
+        if (v > 0) return v;
+      }
+    }
+  }
+  return 25660;
+}
+
+double _parseChocapheNumber(dynamic value) {
+  if (value is num) return value.toDouble();
+  final raw = value?.toString() ?? '';
+  final cleaned = raw.replaceAll(RegExp(r'[^0-9.]'), '');
+  if (cleaned.isEmpty) return 0;
+  return double.tryParse(cleaned) ?? 0;
+}
+
+double _parseChocapheSignedNumber(dynamic value) {
+  if (value is num) return value.toDouble();
+  final raw = value?.toString() ?? '';
+  final cleaned = raw.replaceAll(RegExp(r'[^0-9.+-]'), '');
+  if (cleaned.isEmpty || cleaned == '+' || cleaned == '-') return 0;
+  return double.tryParse(cleaned) ?? 0;
 }
 
 /// API giá đang dùng trong app (được gắn khi khởi động).

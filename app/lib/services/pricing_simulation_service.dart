@@ -163,13 +163,14 @@ class PricingSimulationService {
         ? loanSummary.totalPrincipal
         : math.max(0.0, tienGocCanTru ?? 0.0);
 
-    final principalToDeduct = tienGocCanTru != null
-        ? tienGocCanTru.clamp(0.0, totalPrincipalAvailable).toDouble()
-        : totalPrincipalAvailable;
-
     final interestToDeduct = tienLaiPhatSinh != null
         ? math.max(0.0, tienLaiPhatSinh)
         : loanSummary.totalAccruedInterest;
+
+    final maxPayablePrincipal = math.max(0.0, tongTienBan - interestToDeduct);
+    final principalToDeduct = tienGocCanTru != null
+        ? tienGocCanTru.clamp(0.0, totalPrincipalAvailable).toDouble()
+        : math.min(totalPrincipalAvailable, maxPayablePrincipal);
 
     final tongKhauTru = principalToDeduct + interestToDeduct;
     final tienThucLinh = tongTienBan - tongKhauTru;

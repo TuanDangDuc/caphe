@@ -1,7 +1,10 @@
 package com.caphe.service;
 
 import com.caphe.dto.AuthResponse;
+import com.caphe.dto.LoginRequest;
 import com.caphe.dto.OtpResponse;
+import com.caphe.dto.RegisterRequest;
+import com.caphe.dto.ResetPasswordRequest;
 import com.caphe.entity.NongHo;
 import com.caphe.exception.AuthException;
 import com.caphe.repository.NongHoRepository;
@@ -9,11 +12,13 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.Duration;
+import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -30,6 +35,7 @@ public class OtpAuthService {
     private final JwtService jwtService;
     private final SmsGatewayService smsGatewayService;
     private final EmailGatewayService emailGatewayService;
+    private final PasswordEncoder passwordEncoder;
     private final SecureRandom random = new SecureRandom();
 
     @Value("${auth.otp.ttl-seconds:300}") private long otpTtl;
@@ -124,6 +130,84 @@ public class OtpAuthService {
         NongHo nongHo = nongHoRepository.findByEmailIgnoreCase(email)
             .orElseGet(() -> nongHoRepository.save(NongHo.builder().email(email).build()));
         return buildAuthResponse(nongHo);
+    }
+
+    public AuthResponse register(RegisterRequest request) {
+        if (request.hoTen() == null || request.hoTen().isBlank()) {
+            throw new AuthException(HttpStatus.BAD_REQUEST, "Vui lòng nhập họ và tên");
+        }
+        if (request.identifier() == null || request.identifier().isBlank()) {
+            throw new AuthException(HttpStatus.BAD_REQUEST, "Vui lòng nhập số điện thoại hoặc email");
+        }
+        if (request.password() == null || request.password().length() < 6) {
+            throw new AuthException(HttpStatus.BAD_REQUEST, "Mật khẩu phải từ 6 ký tự trở lên");
+        }
+
+        boolean isEmail = request.identifier().contains("@");
+        String normalized = isEmail ? normalizeEmail(request.identifier()) : normalize(request.identifier());
+        Optional<NongHo> existing = isEmail
+            ? nongHoRepository.findByEmailIgnoreCase(normalized)
+            : nongHoRepository.findBySoDienThoai(normalized);
+
+        if (existing.isPresent() && existing.get().getMatKhau() != null && !existing.get().getMatKhau().isBlank()) {
+            throw new AuthException(
+                HttpStatus.CONFLICT,
+                isEmail ? "Email này đã được đăng ký tài khoản" : "Số điện thoại này đã được đăng ký tài khoản"
+            );
+        }
+
+        NongHo nongHo = existing.orElseGet(NongHo::new);
+        if (isEmail) {
+            nongHo.setEmail(normalized);
+        } else {
+            nongHo.setSoDienThoai(normalized);
+        }
+        nongHo.setHoTen(request.hoTen().trim());
+        if (request.khuVuc() != null && !request.khuVuc().isBlank()) {
+            nongHo.setKhuVuc(request.khuVuc().trim());
+        }
+        nongHo.setMatKhau(passwordEncoder.encode(request.password()));
+
+        return buildAuthResponse(nongHoRepository.save(nongHo));
+    }
+
+    public AuthResponse loginWithPassword(LoginRequest request) {
+        if (request.identifier() == null || request.identifier().isBlank()
+                || request.password() == null || request.password().isEmpty()) {
+            throw new AuthException(HttpStatus.BAD_REQUEST, "Vui lòng nhập đầy đủ thông tin đăng nhập");
+        }
+
+        boolean isEmail = request.identifier().contains("@");
+        String normalized = isEmail ? normalizeEmail(request.identifier()) : normalize(request.identifier());
+        Optional<NongHo> found = isEmail
+            ? nongHoRepository.findByEmailIgnoreCase(normalized)
+            : nongHoRepository.findBySoDienThoai(normalized);
+
+        NongHo nongHo = found.orElseThrow(
+            () -> new AuthException(HttpStatus.UNAUTHORIZED, "Tài khoản hoặc mật khẩu không đúng")
+        );
+        if (nongHo.getMatKhau() == null || !passwordEncoder.matches(request.password(), nongHo.getMatKhau())) {
+            throw new AuthException(HttpStatus.UNAUTHORIZED, "Tài khoản hoặc mật khẩu không đúng");
+        }
+        return buildAuthResponse(nongHo);
+    }
+
+    public AuthResponse resetPassword(ResetPasswordRequest request) {
+        if (request.identifier() == null || request.identifier().isBlank()) {
+            throw new AuthException(HttpStatus.BAD_REQUEST, "Vui lòng nhập số điện thoại hoặc email");
+        }
+        if (request.newPassword() == null || request.newPassword().length() < 6) {
+            throw new AuthException(HttpStatus.BAD_REQUEST, "Mật khẩu phải từ 6 ký tự trở lên");
+        }
+
+        AuthResponse auth = request.identifier().contains("@")
+            ? verifyEmailOtp(request.identifier(), request.otp())
+            : verifyOtp(request.identifier(), request.otp());
+
+        NongHo nongHo = nongHoRepository.findById(auth.nongHoId())
+            .orElseThrow(() -> new AuthException(HttpStatus.NOT_FOUND, "Không tìm thấy tài khoản"));
+        nongHo.setMatKhau(passwordEncoder.encode(request.newPassword()));
+        return buildAuthResponse(nongHoRepository.save(nongHo));
     }
 
     private AuthResponse buildAuthResponse(NongHo nongHo) {

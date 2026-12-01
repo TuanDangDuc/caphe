@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -68,6 +70,9 @@ class _SeasonSettlementScreenState extends State<SeasonSettlementScreen> {
           closingCostController.text.trim().replaceAll(',', ''),
         ) ??
         0;
+    final soldKg = transactionRepo.totalGreenBeanKgSold();
+    final unsoldKg = transactionRepo.remainingUnsoldKg();
+    final totalGreenKg = math.max(store?.greenWeight() ?? 0.0, soldKg + unsoldKg);
     return _Ledger(
       tenVu: store?.season.ten ?? 'Vụ hiện tại',
       muaVuId: store?.seasonId ?? '',
@@ -75,9 +80,9 @@ class _SeasonSettlementScreenState extends State<SeasonSettlementScreen> {
       productionCost: expenseTotal,
       closingCost: closing > 0 ? closing : 0,
       loanInterest: transactionRepo.totalAccruedInterestOnClosures(),
-      greenKg: transactionRepo.totalGreenBeanKgSold(),
+      greenKg: totalGreenKg,
       revenue: transactionRepo.totalRealizedRevenue(),
-      unsoldKg: transactionRepo.remainingUnsoldKg(),
+      unsoldKg: unsoldKg,
       refPrice: _refPrice,
     );
   }

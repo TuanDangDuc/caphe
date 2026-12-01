@@ -3,12 +3,11 @@ backend:
 
   service:
     nodePort: 30002
-  image:
 
 frontend:
   replicaCount: 1
 
-  sevice:
+  service:
     nodePort: 31002
 
 postgres:

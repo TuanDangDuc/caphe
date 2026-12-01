@@ -6,6 +6,7 @@ metadata:
     {{- include "caphe.labels" (dict "root" . "component" "backend") | nindent 4 }}
 
 data:
+  SPRING_PROFILES_ACTIVE: "prod"
   DB_URL: "jdbc:postgresql://{{include "caphe.fullname" (dict "root" .)}}-postgres:5432/{{ .Values.postgres.auth.database}}"
   DB_USERNAME: {{ .Values.backend.config.dbUsername | quote }}
 

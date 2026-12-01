@@ -30,7 +30,7 @@ spec:
             - secretRef:
                 name: {{ include "caphe.fullname" (dict "root" .) }}-secret
 
-{{- with .Values.backend.resources  }}
+{{- with .Values.backend.resource }}
           resources:
             {{- toYaml .  | nindent 12}}
 {{- end }}  

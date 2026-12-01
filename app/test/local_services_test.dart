@@ -128,6 +128,38 @@ void main() {
       expect(breakEven.monthlyInterestBurnAmount, 150000);
       expect(breakEven.monthlyBreakEvenIncreasePerKg, 150);
     });
+
+    test('caps deducted principal when sales revenue minus interest falls short',
+        () {
+      const pricing = PricingSimulationService();
+      final loans = [
+        AdvanceLoanRecord(
+          id: 'loan-big',
+          daiLyId: 'dl-1',
+          loaiUng: 'Tiền mặt',
+          soTienGoc: 50000000,
+          laiSuatThoaThuan: 1.0,
+          ngayUng: DateTime(2025, 9, 1),
+          duNoConLai: 50000000,
+        ),
+      ];
+
+      // 60 days = 2 months -> interest = 50,000,000 * 1% * 2 = 1,000,000
+      // Revenue = 10,000,000 -> max principal deductible = 9,000,000
+      final sim = pricing.simulatePriceClosure(
+        khoiLuongTonHienTaiKg: 500,
+        khoiLuongChotKg: 100,
+        donGiaDaiLyChot: 100000,
+        loans: loans,
+        ngayChot: DateTime(2025, 10, 31),
+      );
+
+      expect(sim.tongTienBan, 10000000);
+      expect(sim.tienLaiPhatSinh, closeTo(1000000, 1));
+      expect(sim.tienGocCanTru, closeTo(9000000, 1));
+      expect(sim.tienThucLinh, closeTo(0, 1));
+      expect(sim.duNoGocConLaiSauChot, closeTo(41000000, 1));
+    });
   });
 
   group('ExpenseOfflineQueueService (UC1 Offline Queue)', () {

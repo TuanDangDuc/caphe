@@ -56,30 +56,7 @@ public class PhieuChotGiaServiceImpl implements PhieuChotGiaService {
     if (saved.getKhoiLuongChotKg() != null && saved.getKhoiLuongChotKg().compareTo(BigDecimal.ZERO) > 0) {
       adjustDealerStock(daiLy, saved.getKhoiLuongChotKg().negate());
     }
-    if (request.tienGocCanTru() != null && request.tienGocCanTru().compareTo(BigDecimal.ZERO) > 0) {
-      BigDecimal remainingDeduction = request.tienGocCanTru();
-      List<KhoanUngTruoc> advances =
-          khoanUngTruocRepository.findByDaiLyIdOrderByNgayUngAsc(daiLy.getId());
-      for (KhoanUngTruoc adv : advances) {
-        if (remainingDeduction.compareTo(BigDecimal.ZERO) <= 0) {
-          break;
-        }
-        BigDecimal curDuNo =
-            adv.getDuNoConLai() != null ? adv.getDuNoConLai() : adv.getSoTienGoc();
-        if (curDuNo != null && curDuNo.compareTo(BigDecimal.ZERO) > 0) {
-          BigDecimal deduct = curDuNo.min(remainingDeduction);
-          BigDecimal newDuNo = curDuNo.subtract(deduct);
-          if (newDuNo.compareTo(BigDecimal.ZERO) <= 0) {
-            adv.setDuNoConLai(BigDecimal.ZERO);
-            adv.setDaTatToan(true);
-          } else {
-            adv.setDuNoConLai(newDuNo);
-          }
-          khoanUngTruocRepository.save(adv);
-          remainingDeduction = remainingDeduction.subtract(deduct);
-        }
-      }
-    }
+    deductDealerLoans(daiLy.getId(), request.tienGocCanTru());
     return toResponse(saved);
   }
 
@@ -87,15 +64,29 @@ public class PhieuChotGiaServiceImpl implements PhieuChotGiaService {
     PhieuChotGia entity = findEntity(id);
     SoDaiLyKyGui oldDaiLy = entity.getDaiLy();
     BigDecimal oldKg = entity.getKhoiLuongChotKg() != null ? entity.getKhoiLuongChotKg() : BigDecimal.ZERO;
+    BigDecimal oldPrincipal = entity.getTienGocCanTru() != null ? entity.getTienGocCanTru() : BigDecimal.ZERO;
     apply(entity, request);
     PhieuChotGia saved = repository.save(entity);
     SoDaiLyKyGui newDaiLy = saved.getDaiLy();
     BigDecimal newKg = saved.getKhoiLuongChotKg() != null ? saved.getKhoiLuongChotKg() : BigDecimal.ZERO;
+    BigDecimal newPrincipal = saved.getTienGocCanTru() != null ? saved.getTienGocCanTru() : BigDecimal.ZERO;
     if (oldDaiLy != null && newDaiLy != null && oldDaiLy.getId().equals(newDaiLy.getId())) {
       adjustDealerStock(newDaiLy, oldKg.subtract(newKg));
+      int cmp = newPrincipal.compareTo(oldPrincipal);
+      if (cmp > 0) {
+        deductDealerLoans(newDaiLy.getId(), newPrincipal.subtract(oldPrincipal));
+      } else if (cmp < 0) {
+        restoreDealerLoans(newDaiLy.getId(), oldPrincipal.subtract(newPrincipal));
+      }
     } else {
       adjustDealerStock(oldDaiLy, oldKg);
       adjustDealerStock(newDaiLy, newKg.negate());
+      if (oldDaiLy != null) {
+        restoreDealerLoans(oldDaiLy.getId(), oldPrincipal);
+      }
+      if (newDaiLy != null) {
+        deductDealerLoans(newDaiLy.getId(), newPrincipal);
+      }
     }
     return toResponse(saved);
   }
@@ -104,7 +95,53 @@ public class PhieuChotGiaServiceImpl implements PhieuChotGiaService {
     PhieuChotGia entity = findEntity(id);
     BigDecimal restoredKg = entity.getKhoiLuongChotKg() != null ? entity.getKhoiLuongChotKg() : BigDecimal.ZERO;
     adjustDealerStock(entity.getDaiLy(), restoredKg);
+    if (entity.getDaiLy() != null) {
+      restoreDealerLoans(entity.getDaiLy().getId(), entity.getTienGocCanTru());
+    }
     repository.delete(entity);
+  }
+
+  private void deductDealerLoans(UUID daiLyId, BigDecimal amount) {
+    if (daiLyId == null || amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
+      return;
+    }
+    BigDecimal remaining = amount;
+    for (KhoanUngTruoc adv : khoanUngTruocRepository.findByDaiLyIdOrderByNgayUngAsc(daiLyId)) {
+      if (remaining.compareTo(BigDecimal.ZERO) <= 0) break;
+      BigDecimal cur = adv.getDuNoConLai() != null ? adv.getDuNoConLai() : adv.getSoTienGoc();
+      if (cur != null && cur.compareTo(BigDecimal.ZERO) > 0) {
+        BigDecimal deduct = cur.min(remaining);
+        BigDecimal next = cur.subtract(deduct);
+        if (next.compareTo(BigDecimal.ZERO) <= 0) {
+          adv.setDuNoConLai(BigDecimal.ZERO);
+          adv.setDaTatToan(true);
+        } else {
+          adv.setDuNoConLai(next);
+        }
+        khoanUngTruocRepository.save(adv);
+        remaining = remaining.subtract(deduct);
+      }
+    }
+  }
+
+  private void restoreDealerLoans(UUID daiLyId, BigDecimal amount) {
+    if (daiLyId == null || amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
+      return;
+    }
+    BigDecimal remaining = amount;
+    for (KhoanUngTruoc adv : khoanUngTruocRepository.findByDaiLyIdOrderByNgayUngDesc(daiLyId)) {
+      if (remaining.compareTo(BigDecimal.ZERO) <= 0) break;
+      BigDecimal cap = adv.getSoTienGoc() != null ? adv.getSoTienGoc() : BigDecimal.ZERO;
+      BigDecimal cur = adv.getDuNoConLai() != null ? adv.getDuNoConLai() : BigDecimal.ZERO;
+      BigDecimal room = cap.subtract(cur);
+      if (room.compareTo(BigDecimal.ZERO) > 0) {
+        BigDecimal restore = room.min(remaining);
+        adv.setDuNoConLai(cur.add(restore));
+        adv.setDaTatToan(false);
+        khoanUngTruocRepository.save(adv);
+        remaining = remaining.subtract(restore);
+      }
+    }
   }
 
   private void adjustDealerStock(SoDaiLyKyGui daiLy, BigDecimal delta) {

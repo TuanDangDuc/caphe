@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 
 import '../features/transaction/data/transaction_repository.dart';
@@ -943,7 +945,7 @@ class AppStore extends ChangeNotifier {
     final id = vuId ?? _seasonId;
     final harvestGreen =
         harvestsFor(id).fold(0.0, (sum, h) => sum + h.khoiLuongNhanKg);
-    return harvestGreen > 0 ? harvestGreen : transactionSoldKg(id);
+    return math.max(harvestGreen, transactionSoldKg(id));
   }
 
   double profit([String? vuId]) => revenue(vuId) - expenseTotal(vuId);

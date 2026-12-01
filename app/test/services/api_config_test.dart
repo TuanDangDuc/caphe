@@ -9,9 +9,41 @@ void main() {
       expect(ApiConfig.productionBaseUrl.endsWith('/'), isFalse);
     });
 
-    test('debug mode uses local endpoints across platforms', () {
+    test('defaults to production endpoint across debug, release, and web hosts', () {
+      for (final isRelease in [false, true]) {
+        for (final platform in [
+          TargetPlatform.android,
+          TargetPlatform.iOS,
+          TargetPlatform.macOS,
+          TargetPlatform.windows,
+          TargetPlatform.linux,
+        ]) {
+          expect(
+            ApiConfig.resolveBaseUrl(
+              isReleaseMode: isRelease,
+              isWeb: false,
+              platform: platform,
+            ),
+            'https://acf.anhchuno.id.vn',
+          );
+        }
+        for (final host in ['localhost', '127.0.0.1', 'cf.anhchuno.id.vn', 'acf.anhchuno.id.vn']) {
+          expect(
+            ApiConfig.resolveBaseUrl(
+              isReleaseMode: isRelease,
+              isWeb: true,
+              webHost: host,
+            ),
+            'https://acf.anhchuno.id.vn',
+          );
+        }
+      }
+    });
+
+    test('APP_ENV=local or dev resolves local endpoints on mobile, desktop, and web', () {
       expect(
         ApiConfig.resolveBaseUrl(
+          appEnv: 'local',
           isReleaseMode: false,
           isWeb: false,
           platform: TargetPlatform.android,
@@ -20,6 +52,7 @@ void main() {
       );
       expect(
         ApiConfig.resolveBaseUrl(
+          appEnv: 'local',
           isReleaseMode: false,
           isWeb: false,
           platform: TargetPlatform.iOS,
@@ -28,63 +61,13 @@ void main() {
       );
       expect(
         ApiConfig.resolveBaseUrl(
-          isReleaseMode: false,
-          isWeb: false,
-          platform: TargetPlatform.macOS,
-        ),
-        'http://localhost:8080',
-      );
-      expect(
-        ApiConfig.resolveBaseUrl(
+          appEnv: 'development',
           isReleaseMode: false,
           isWeb: true,
           webHost: 'localhost',
         ),
         'http://localhost:8080',
       );
-    });
-
-    test('release mode uses production endpoint on mobile, desktop, and production web hosts', () {
-      for (final platform in [
-        TargetPlatform.android,
-        TargetPlatform.iOS,
-        TargetPlatform.macOS,
-        TargetPlatform.windows,
-        TargetPlatform.linux,
-      ]) {
-        expect(
-          ApiConfig.resolveBaseUrl(
-            isReleaseMode: true,
-            isWeb: false,
-            platform: platform,
-          ),
-          'https://acf.anhchuno.id.vn',
-        );
-      }
-
-      for (final host in ['cf.anhchuno.id.vn', 'acf.anhchuno.id.vn']) {
-        expect(
-          ApiConfig.resolveBaseUrl(
-            isReleaseMode: true,
-            isWeb: true,
-            webHost: host,
-          ),
-          'https://acf.anhchuno.id.vn',
-        );
-      }
-    });
-
-    test('release mode on Web localhost keeps localhost endpoint normal', () {
-      for (final host in ['localhost', '127.0.0.1', '::1', '[::1]']) {
-        expect(
-          ApiConfig.resolveBaseUrl(
-            isReleaseMode: true,
-            isWeb: true,
-            webHost: host,
-          ),
-          'http://localhost:8080',
-        );
-      }
     });
 
     test('explicit APP_ENV overrides release/debug auto-detection', () {

@@ -1,10 +1,13 @@
 package com.caphe;
 
 import com.caphe.config.NongHoUserDetails;
+import com.caphe.dto.AuthResponse;
+import com.caphe.dto.LoginRequest;
 import com.caphe.dto.PhieuCanTruDotapRequest;
 import com.caphe.dto.PhieuCanTruDotapResponse;
 import com.caphe.dto.PhieuChotGiaRequest;
 import com.caphe.dto.PhieuChotGiaResponse;
+import com.caphe.dto.RegisterRequest;
 import com.caphe.entity.KhoanUngTruoc;
 import com.caphe.entity.MuaVu;
 import com.caphe.entity.NongHo;
@@ -71,6 +74,9 @@ public class BackendCoreM1Test {
 
     @Autowired
     private CorsConfigurationSource corsConfigurationSource;
+
+    @Autowired
+    private OtpAuthService otpAuthService;
 
     private NongHo testFarmer;
     private MuaVu testMuaVu;
@@ -333,7 +339,76 @@ public class BackendCoreM1Test {
         CorsConfiguration resolvedConfig = corsConfigurationSource.getCorsConfiguration(request);
         assertThat(resolvedConfig).isNotNull();
         assertThat(resolvedConfig.getAllowCredentials()).isTrue();
-        assertThat(resolvedConfig.getAllowedMethods()).contains("*");
-        assertThat(resolvedConfig.getAllowedOriginPatterns()).contains("*");
+        assertThat(resolvedConfig.getAllowedMethods()).contains("GET", "POST", "PUT", "DELETE", "OPTIONS");
+        assertThat(resolvedConfig.getAllowedOriginPatterns())
+                .contains("https://acf.anhchuno.id.vn", "http://localhost:*")
+                .doesNotContain("*");
+    }
+
+    @Test
+    @DisplayName("Password auth: register hashes password with BCrypt, rejects duplicates, and authenticates")
+    void testRegisterAndPasswordLoginWithBcryptAndDuplicateRejection() {
+        AuthResponse registered = otpAuthService.register(new RegisterRequest(
+                "Nguyễn Văn Test",
+                "0988112233",
+                "matkhau123",
+                "Đắk Lắk"
+        ));
+        assertThat(registered.accessToken()).isNotBlank();
+
+        NongHo saved = nongHoRepository.findBySoDienThoai("+84988112233").orElseThrow();
+        assertThat(saved.getMatKhau()).isNotEqualTo("matkhau123");
+        assertThat(saved.getMatKhau()).startsWith("$2");
+
+        AuthException dupEx = assertThrows(AuthException.class, () -> otpAuthService.register(new RegisterRequest(
+                "Người khác",
+                "0988112233",
+                "matkhau456",
+                "Lâm Đồng"
+        )));
+        assertThat(dupEx.getStatus()).isEqualTo(HttpStatus.CONFLICT);
+
+        AuthResponse loggedIn = otpAuthService.loginWithPassword(new LoginRequest("0988112233", "matkhau123"));
+        assertThat(loggedIn.accessToken()).isNotBlank();
+
+        AuthException wrongPassEx = assertThrows(AuthException.class, () ->
+                otpAuthService.loginWithPassword(new LoginRequest("0988112233", "sai-mat-khau")));
+        assertThat(wrongPassEx.getStatus()).isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+
+    @Test
+    @DisplayName("Price settlement delete restores deducted KhoanUngTruoc balance and resets daTatToan")
+    void testPriceSettlementDeleteRestoresDealerAdvances() {
+        KhoanUngTruoc advance = khoanUngTruocRepository.save(KhoanUngTruoc.builder()
+                .daiLy(testDealer)
+                .loaiUng("Tiền mặt")
+                .soTienGoc(new BigDecimal("30000000"))
+                .duNoConLai(new BigDecimal("30000000"))
+                .laiSuatThoaThuan(new BigDecimal("0.8"))
+                .ngayUng(LocalDate.of(2026, 9, 10))
+                .daTatToan(false)
+                .build());
+
+        PhieuChotGiaRequest req = new PhieuChotGiaRequest(
+                new BigDecimal("100.00"),
+                new BigDecimal("350000"),
+                new BigDecimal("35000000"),
+                new BigDecimal("30000000"),
+                BigDecimal.ZERO,
+                new BigDecimal("5000000"),
+                LocalDate.of(2026, 11, 20),
+                testDealer.getId(),
+                testMuaVu.getId()
+        );
+
+        PhieuChotGiaResponse created = phieuChotGiaService.create(req);
+        KhoanUngTruoc afterCreate = khoanUngTruocRepository.findById(advance.getId()).orElseThrow();
+        assertThat(afterCreate.getDuNoConLai()).isEqualByComparingTo(BigDecimal.ZERO);
+        assertThat(afterCreate.getDaTatToan()).isTrue();
+
+        phieuChotGiaService.delete(created.id());
+        KhoanUngTruoc afterDelete = khoanUngTruocRepository.findById(advance.getId()).orElseThrow();
+        assertThat(afterDelete.getDuNoConLai()).isEqualByComparingTo(new BigDecimal("30000000"));
+        assertThat(afterDelete.getDaTatToan()).isFalse();
     }
 }

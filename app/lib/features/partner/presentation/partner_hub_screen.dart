@@ -43,20 +43,20 @@ class _PartnerHubScreenState extends State<PartnerHubScreen> with SingleTickerPr
               showBack: false,
             ),
           Container(
-            color: surfaceLift,
+            color: paper,
             padding: EdgeInsets.symmetric(
                 horizontal: widget.isWide ? 32 : 16, vertical: 8),
             child: Container(
               height: 48,
               decoration: BoxDecoration(
-                color: const Color(0xFFF5F4EF),
+                color: sandTint,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: graphite),
+                border: Border.all(color: hairline),
               ),
               child: TabBar(
                 controller: _tabController,
                 indicator: BoxDecoration(
-                  color: forest,
+                  color: clayDeep,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 indicatorSize: TabBarIndicatorSize.tab,

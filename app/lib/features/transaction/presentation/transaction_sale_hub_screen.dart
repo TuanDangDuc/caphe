@@ -57,20 +57,20 @@ class _TransactionSaleHubScreenState extends State<TransactionSaleHubScreen>
         labelColor: surfaceLift,
         unselectedLabelColor: ink,
         labelStyle: const TextStyle(
-          fontSize: 10,
+          fontSize: 11,
           fontWeight: FontWeight.w700,
         ),
         unselectedLabelStyle: const TextStyle(
-          fontSize: 10,
+          fontSize: 11,
           fontWeight: FontWeight.w600,
         ),
-        labelPadding: EdgeInsets.zero,
+        labelPadding: const EdgeInsets.symmetric(horizontal: 4),
         dividerColor: Colors.transparent,
         tabs: const [
-          Tab(text: 'Phiếu cân'),
-          Tab(text: 'Chốt giá'),
-          Tab(text: 'Quyết toán'),
-          Tab(text: 'Tra cứu ẩm'),
+          Tab(child: FittedBox(fit: BoxFit.scaleDown, child: Text('Phiếu cân'))),
+          Tab(child: FittedBox(fit: BoxFit.scaleDown, child: Text('Chốt giá'))),
+          Tab(child: FittedBox(fit: BoxFit.scaleDown, child: Text('Quyết toán'))),
+          Tab(child: FittedBox(fit: BoxFit.scaleDown, child: Text('Tra cứu ẩm'))),
         ],
       ),
     );
