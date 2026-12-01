@@ -3,7 +3,7 @@ backend:
 
   image: 
     repository: ductuanbl2000/be-caphe
-    tag: "latest"
+    tag: "454b877"
     pullPolicy: Always
   
   service:
@@ -45,7 +45,7 @@ frontend:
   
   image:
     repository: ductuanbl2000/fe-caphe
-    tag: "latest"
+    tag: "454b877"
     pullPolicy: Always
 
   service:
