@@ -757,6 +757,7 @@ class AppStore extends ChangeNotifier {
 
   String _seasonId;
   bool phoiSayConfirmed = false;
+  bool largeTextMode = false;
   int _currentStage = 0;
 
   /// Trạng thái lưu trữ / sao lưu, hiển thị ở màn Cài đặt.
@@ -1043,6 +1044,12 @@ class AppStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setLargeTextMode(bool value) {
+    if (largeTextMode == value) return;
+    largeTextMode = value;
+    notifyListeners();
+  }
+
   void addCategory(String name) {
     if (name.trim().isEmpty || expenseCategories.contains(name.trim())) return;
     expenseCategories.add(name.trim());
@@ -1089,6 +1096,7 @@ class AppStore extends ChangeNotifier {
         'seasonId': _seasonId,
         'currentStage': _currentStage,
         'phoiSayConfirmed': phoiSayConfirmed,
+        'largeTextMode': largeTextMode,
         'updatedAt': _updatedAt.toIso8601String(),
         'seasons': [for (final season in seasons) season.toJson()],
         'expenses': [for (final entry in expenses) entry.toJson()],
@@ -1128,6 +1136,7 @@ class AppStore extends ChangeNotifier {
     );
     store._currentStage = _toInt(json['currentStage'], 0);
     store.phoiSayConfirmed = json['phoiSayConfirmed'] == true;
+    store.largeTextMode = json['largeTextMode'] == true;
     store._updatedAt =
         DateTime.tryParse(json['updatedAt']?.toString() ?? '') ??
             DateTime.now();
@@ -1151,6 +1160,7 @@ class AppStore extends ChangeNotifier {
     _seasonId = other._seasonId;
     _currentStage = other._currentStage;
     phoiSayConfirmed = other.phoiSayConfirmed;
+    if (other.largeTextMode) largeTextMode = true;
     _farmerName = other._farmerName;
     _gardenName = other._gardenName;
     notifyListeners();

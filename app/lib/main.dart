@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import 'data/app_scope.dart';
@@ -46,13 +48,27 @@ class _CapheAppState extends State<CapheApp> {
   Widget build(BuildContext context) {
     return AppScope(
       store: store,
-      child: MaterialApp(
-        title: 'Sổ Cà Phê',
-        debugShowCheckedModeBanner: false,
-        theme: buildAppTheme(),
-        home: widget.initialAuthenticated
-            ? const AppShell()
-            : const AuthScreen(),
+      child: ListenableBuilder(
+        listenable: store,
+        builder: (context, _) => MaterialApp(
+          title: 'Sổ Cà Phê',
+          debugShowCheckedModeBanner: false,
+          theme: buildAppTheme(),
+          builder: (context, child) {
+            if (child == null) return const SizedBox.shrink();
+            final mq = MediaQuery.of(context);
+            if (!store.largeTextMode) return child;
+            final currentScale = mq.textScaler.scale(14) / 14;
+            final targetScale = math.max(currentScale, 1.18);
+            return MediaQuery(
+              data: mq.copyWith(textScaler: TextScaler.linear(targetScale)),
+              child: child,
+            );
+          },
+          home: widget.initialAuthenticated
+              ? const AppShell()
+              : const AuthScreen(),
+        ),
       ),
     );
   }

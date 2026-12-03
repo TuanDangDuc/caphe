@@ -56,22 +56,22 @@ ThemeData buildAppTheme() {
       surfaceTintColor: Colors.transparent,
     ),
     textTheme: base.textTheme.apply(bodyColor: ink, displayColor: ink).copyWith(
-          bodyLarge: const TextStyle(fontSize: 14, color: ink, height: 1.4),
-          bodyMedium: const TextStyle(fontSize: 13, color: ink, height: 1.45),
-          bodySmall: const TextStyle(fontSize: 11, color: muted, height: 1.4),
+          bodyLarge: const TextStyle(fontSize: 15, color: ink, height: 1.4),
+          bodyMedium: const TextStyle(fontSize: 14, color: ink, height: 1.45),
+          bodySmall: const TextStyle(fontSize: 12.5, color: muted, height: 1.4),
           titleLarge: const TextStyle(
-            fontSize: 22,
+            fontSize: 23,
             fontWeight: FontWeight.w700,
             color: ink,
             letterSpacing: -0.4,
           ),
           titleMedium: const TextStyle(
-            fontSize: 16,
+            fontSize: 17,
             fontWeight: FontWeight.w700,
             color: ink,
           ),
           titleSmall: const TextStyle(
-            fontSize: 13,
+            fontSize: 14.5,
             fontWeight: FontWeight.w700,
             color: ink,
           ),
@@ -86,10 +86,10 @@ ThemeData buildAppTheme() {
       actionsPadding: EdgeInsets.fromLTRB(16, 0, 16, 12),
       titleTextStyle: TextStyle(
         color: ink,
-        fontSize: 15.5,
+        fontSize: 17,
         fontWeight: FontWeight.w700,
       ),
-      contentTextStyle: TextStyle(color: muted, fontSize: 12, height: 1.45),
+      contentTextStyle: TextStyle(color: muted, fontSize: 13.5, height: 1.45),
     ),
     bottomSheetTheme: const BottomSheetThemeData(
       backgroundColor: surfaceLift,
@@ -100,9 +100,9 @@ ThemeData buildAppTheme() {
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: surfaceLift,
-      hintStyle: const TextStyle(color: graphite, fontSize: 13),
-      labelStyle: const TextStyle(color: muted, fontSize: 12),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+      hintStyle: const TextStyle(color: graphite, fontSize: 14),
+      labelStyle: const TextStyle(color: muted, fontSize: 13.5),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
         borderSide: const BorderSide(color: hairline),
@@ -125,7 +125,7 @@ ThemeData buildAppTheme() {
       ),
       contentTextStyle: TextStyle(
         color: surfaceLift,
-        fontSize: 11.5,
+        fontSize: 13,
         fontWeight: FontWeight.w600,
         height: 1.3,
       ),

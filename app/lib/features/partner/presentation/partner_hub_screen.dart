@@ -47,7 +47,7 @@ class _PartnerHubScreenState extends State<PartnerHubScreen> with SingleTickerPr
             padding: EdgeInsets.symmetric(
                 horizontal: widget.isWide ? 32 : 16, vertical: 8),
             child: Container(
-              height: 48,
+              height: 52,
               decoration: BoxDecoration(
                 color: sandTint,
                 borderRadius: BorderRadius.circular(12),
@@ -64,9 +64,9 @@ class _PartnerHubScreenState extends State<PartnerHubScreen> with SingleTickerPr
                 unselectedLabelColor: ink,
                 labelPadding: const EdgeInsets.symmetric(horizontal: 4),
                 labelStyle:
-                    const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                    const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
                 unselectedLabelStyle:
-                    const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                    const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
                 dividerColor: Colors.transparent,
                 tabs: const [
                   Tab(
@@ -76,7 +76,7 @@ class _PartnerHubScreenState extends State<PartnerHubScreen> with SingleTickerPr
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.inventory_2_outlined, size: 18),
+                          Icon(Icons.inventory_2_outlined, size: 19),
                           SizedBox(width: 6),
                           Text('Sổ ký gửi'),
                         ],
@@ -90,7 +90,7 @@ class _PartnerHubScreenState extends State<PartnerHubScreen> with SingleTickerPr
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.account_balance_wallet_rounded, size: 18),
+                          Icon(Icons.account_balance_wallet_rounded, size: 19),
                           SizedBox(width: 6),
                           Text('Sổ khoản ứng'),
                         ],
@@ -104,7 +104,7 @@ class _PartnerHubScreenState extends State<PartnerHubScreen> with SingleTickerPr
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.storefront_rounded, size: 18),
+                          Icon(Icons.storefront_rounded, size: 19),
                           SizedBox(width: 6),
                           Text('Danh bạ đại lý'),
                         ],

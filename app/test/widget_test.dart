@@ -1,5 +1,6 @@
 import 'package:caphe_app/data/app_scope.dart';
 import 'package:caphe_app/data/app_store.dart';
+import 'package:caphe_app/main.dart';
 import 'package:caphe_app/theme/app_theme.dart';
 import 'package:caphe_app/ui/screens/app_shell.dart';
 import 'package:caphe_app/ui/widgets/ui_kit.dart';
@@ -51,6 +52,12 @@ void main() {
     expect(find.text('205.910.000 đ'), findsOneWidget);
     expect(find.text('+78.204.000 đ'), findsOneWidget);
     // Giai đoạn canh tác đã chuyển từ tab Vườn về Trang chủ.
+    await tester.scrollUntilVisible(
+      find.text('Giai đoạn hiện tại · 8/9'),
+      240,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
     expect(find.text('Giai đoạn hiện tại · 8/9'), findsOneWidget);
 
     await tapVisible(tester, find.text('Vườn'));
@@ -144,6 +151,12 @@ void main() {
       (tester) async {
     await openApp(tester);
 
+    await tester.scrollUntilVisible(
+      find.text('Giai đoạn hiện tại · 8/9'),
+      240,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
     expect(find.text('Giai đoạn hiện tại · 8/9'), findsOneWidget);
     await tapVisible(tester, find.text('Chuyển sang Tỉa cành'));
     expect(find.text('Chuyển sang Tỉa cành?'), findsOneWidget);
@@ -323,5 +336,44 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Xóa đợt này'));
     await tester.pumpAndSettle();
     expect(find.textContaining('4.500 kg tươi'), findsNothing);
+  });
+
+  testWidgets(
+      'mobile bottom bar has 5 tabs, settings shortcut works, and large text mode toggles cleanly',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final store = AppStore.seeded();
+    await tester.pumpWidget(
+      CapheApp(store: store, initialAuthenticated: true),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Trang chủ'), findsOneWidget);
+    expect(find.text('Vườn'), findsOneWidget);
+    expect(find.text('Thu hoạch'), findsWidgets);
+    expect(find.text('Bán & chốt'), findsOneWidget);
+    expect(find.text('Đại lý'), findsOneWidget);
+    expect(find.text('Ghi nhanh'), findsOneWidget);
+
+    await tapVisible(tester, find.text('Cài đặt'));
+    expect(find.text('Chế độ chữ to'), findsOneWidget);
+    expect(store.largeTextMode, isFalse);
+
+    await tapVisible(tester, find.text('Chế độ chữ to'));
+    expect(store.largeTextMode, isTrue);
+
+    await tapVisible(tester, find.text('Trang chủ'));
+    await tester.scrollUntilVisible(
+      find.text('Tóm tắt Vụ 2025–2026'),
+      240,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Tóm tắt Vụ 2025–2026'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

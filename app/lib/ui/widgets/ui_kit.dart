@@ -70,7 +70,7 @@ class SectionHeader extends StatelessWidget {
             child: Text(
               title,
               style: const TextStyle(
-                fontSize: 14,
+                fontSize: 15.5,
                 fontWeight: FontWeight.w700,
                 color: ink,
               ),
@@ -85,14 +85,14 @@ class SectionHeader extends StatelessWidget {
                   Text(
                     actionLabel!,
                     style: const TextStyle(
-                      fontSize: 11,
+                      fontSize: 12.5,
                       fontWeight: FontWeight.w600,
                       color: clay,
                     ),
                   ),
                   const SizedBox(width: 2),
                   const Icon(Icons.chevron_right_rounded,
-                      size: 15, color: clay),
+                      size: 17, color: clay),
                 ],
               ),
             ),
@@ -142,11 +142,11 @@ class PageHead extends StatelessWidget {
                         borderRadius: BorderRadius.circular(11),
                         onTap: () => Navigator.maybePop(context),
                         child: const SizedBox(
-                          width: 38,
-                          height: 38,
+                          width: 42,
+                          height: 42,
                           child: Icon(
                             Icons.arrow_back_ios_new_rounded,
-                            size: 17,
+                            size: 18,
                             color: ink,
                           ),
                         ),
@@ -162,7 +162,7 @@ class PageHead extends StatelessWidget {
                       Text(
                         eyebrow!.toUpperCase(),
                         style: const TextStyle(
-                          fontSize: 9,
+                          fontSize: 10.5,
                           letterSpacing: 1.1,
                           fontWeight: FontWeight.w700,
                           color: muted,
@@ -171,7 +171,7 @@ class PageHead extends StatelessWidget {
                     Text(
                       title,
                       style: const TextStyle(
-                        fontSize: 21,
+                        fontSize: 22,
                         fontWeight: FontWeight.w700,
                         color: ink,
                         letterSpacing: -0.3,
@@ -181,7 +181,7 @@ class PageHead extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(
                         subtitle!,
-                        style: const TextStyle(fontSize: 11, color: muted),
+                        style: const TextStyle(fontSize: 13, color: muted),
                       ),
                     ],
                   ],
@@ -207,7 +207,7 @@ class SoftPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
         color: sandTint,
         borderRadius: BorderRadius.circular(20),
@@ -216,13 +216,13 @@ class SoftPill extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[
-            Icon(icon, size: 12, color: color),
+            Icon(icon, size: 13, color: color),
             const SizedBox(width: 4),
           ],
           Text(
             label,
             style: TextStyle(
-              fontSize: 10,
+              fontSize: 11.5,
               fontWeight: FontWeight.w600,
               color: color,
             ),
@@ -259,7 +259,7 @@ class PillTabs extends StatelessWidget {
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 160),
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
                   decoration: BoxDecoration(
                     color: index == i ? clayDeep : surfaceLift,
                     borderRadius: BorderRadius.circular(20),
@@ -270,7 +270,7 @@ class PillTabs extends StatelessWidget {
                   child: Text(
                     tabs[i],
                     style: TextStyle(
-                      fontSize: 11,
+                      fontSize: 12.5,
                       fontWeight: FontWeight.w600,
                       color: index == i ? surfaceLift : ink,
                     ),
@@ -291,7 +291,7 @@ class StatLine extends StatelessWidget {
     required this.value,
     this.valueColor = ink,
     this.bold = false,
-    this.padding = const EdgeInsets.symmetric(vertical: 8),
+    this.padding = const EdgeInsets.symmetric(vertical: 10),
   });
 
   final String label;
@@ -311,7 +311,7 @@ class StatLine extends StatelessWidget {
             child: Text(
               label,
               style: TextStyle(
-                fontSize: 12,
+                fontSize: 13.5,
                 color: bold ? ink : muted,
                 fontWeight: bold ? FontWeight.w600 : FontWeight.w400,
               ),
@@ -322,7 +322,7 @@ class StatLine extends StatelessWidget {
             value,
             textAlign: TextAlign.right,
             style: TextStyle(
-              fontSize: bold ? 13 : 12,
+              fontSize: bold ? 14.5 : 13.5,
               fontWeight: bold ? FontWeight.w700 : FontWeight.w600,
               color: valueColor,
             ),
@@ -341,31 +341,36 @@ class FormLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    const labelStyle = TextStyle(
+      fontSize: 13,
+      fontWeight: FontWeight.w600,
+      color: ink,
+    );
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
-      child: Row(
-        children: [
-          Text(
-            text,
-            style: const TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: ink,
+      child: hint == null
+          ? Text(text, style: labelStyle)
+          : Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    text,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: labelStyle,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    hint!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 11.5, color: graphite),
+                  ),
+                ),
+              ],
             ),
-          ),
-          if (hint != null) ...[
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text(
-                hint!,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 10, color: graphite),
-              ),
-            ),
-          ],
-        ],
-      ),
     );
   }
 }
@@ -411,14 +416,14 @@ class AppField extends StatelessWidget {
           onChanged: onChanged,
           inputFormatters: inputFormatters,
           style: TextStyle(
-            fontSize: 13,
+            fontSize: 15,
             color: readOnly ? muted : ink,
             fontWeight: FontWeight.w500,
           ),
           decoration: InputDecoration(
             hintText: hint,
             suffixText: suffix,
-            suffixStyle: const TextStyle(fontSize: 11, color: muted),
+            suffixStyle: const TextStyle(fontSize: 13, color: muted),
           ),
         ),
       ],
@@ -466,7 +471,7 @@ class PickerField extends StatelessWidget {
           borderRadius: BorderRadius.circular(10),
           onTap: () => _open(context),
           child: Container(
-            height: 45,
+            height: 50,
             padding: const EdgeInsets.symmetric(horizontal: 14),
             decoration: BoxDecoration(
               color: surfaceLift,
@@ -480,11 +485,11 @@ class PickerField extends StatelessWidget {
                     value,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 13, color: ink),
+                    style: const TextStyle(fontSize: 14.5, color: ink),
                   ),
                 ),
                 const Icon(Icons.keyboard_arrow_down_rounded,
-                    size: 18, color: muted),
+                    size: 20, color: muted),
               ],
             ),
           ),
@@ -517,7 +522,7 @@ class _OptionSheet extends StatelessWidget {
             child: Text(
               title,
               style: const TextStyle(
-                fontSize: 16,
+                fontSize: 17,
                 fontWeight: FontWeight.w700,
                 color: ink,
               ),
@@ -529,11 +534,12 @@ class _OptionSheet extends StatelessWidget {
               children: [
                 for (final option in options)
                   ListTile(
-                    dense: true,
+                    contentPadding:
+                        const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
                     title: Text(
                       option,
                       style: TextStyle(
-                        fontSize: 13,
+                        fontSize: 15,
                         color: ink,
                         fontWeight: option == selected
                             ? FontWeight.w700
@@ -599,7 +605,7 @@ class DateField extends StatelessWidget {
           borderRadius: BorderRadius.circular(10),
           onTap: () => _open(context),
           child: Container(
-            height: 45,
+            height: 50,
             padding: const EdgeInsets.symmetric(horizontal: 14),
             decoration: BoxDecoration(
               color: surfaceLift,
@@ -609,18 +615,18 @@ class DateField extends StatelessWidget {
             child: Row(
               children: [
                 const Icon(Icons.calendar_today_outlined,
-                    size: 15, color: muted),
-                const SizedBox(width: 6),
+                    size: 17, color: muted),
+                const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     formatDate(value),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 12, color: ink),
+                    style: const TextStyle(fontSize: 14, color: ink),
                   ),
                 ),
                 const Icon(Icons.keyboard_arrow_down_rounded,
-                    size: 16, color: muted),
+                    size: 20, color: muted),
               ],
             ),
           ),
@@ -646,13 +652,13 @@ class PrimaryAction extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       width: double.infinity,
-      height: 50,
+      height: 52,
       child: FilledButton.icon(
         onPressed: onPressed,
-        icon: icon == null ? const SizedBox.shrink() : Icon(icon, size: 18),
+        icon: icon == null ? const SizedBox.shrink() : Icon(icon, size: 20),
         label: Text(
           label,
-          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
         ),
         style: FilledButton.styleFrom(
           backgroundColor: clayDeep,
@@ -683,13 +689,13 @@ class GhostAction extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       width: double.infinity,
-      height: 48,
+      height: 50,
       child: OutlinedButton.icon(
         onPressed: onPressed,
-        icon: icon == null ? const SizedBox.shrink() : Icon(icon, size: 17),
+        icon: icon == null ? const SizedBox.shrink() : Icon(icon, size: 19),
         label: Text(
           label,
-          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
         ),
         style: OutlinedButton.styleFrom(
           foregroundColor: clayDeep,

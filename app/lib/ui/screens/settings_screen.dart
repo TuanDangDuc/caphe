@@ -42,7 +42,7 @@ class SettingsScreen extends StatelessWidget {
         const SizedBox(height: 2),
         const Text(
           'Sổ tay nông hộ · Cà phê',
-          style: TextStyle(fontSize: 11, color: muted),
+          style: TextStyle(fontSize: 13, color: muted),
         ),
         const SizedBox(height: 14),
         // ── Profile card ──────────────────────────────────────────────────────
@@ -83,7 +83,7 @@ class SettingsScreen extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       '${store.garden} · ${formatDecimal(season.dienTichHa, decimals: 1)} ha',
-                      style: const TextStyle(fontSize: 10.5, color: muted),
+                      style: const TextStyle(fontSize: 12.5, color: muted),
                     ),
                     const SizedBox(height: 6),
                     const SoftPill(
@@ -99,6 +99,40 @@ class SettingsScreen extends StatelessWidget {
                 onPressed: () => _openEditProfile(context),
               ),
             ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        // ── Hiển thị ──────────────────────────────────────────────────────────
+        const SectionHeader(title: 'Hiển thị'),
+        SurfaceCard(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          child: SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            secondary: Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: sandTint,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Icon(Icons.text_fields_rounded,
+                  size: 20, color: clayDeep),
+            ),
+            title: const Text(
+              'Chế độ chữ to',
+              style: TextStyle(
+                fontSize: 14.5,
+                fontWeight: FontWeight.w600,
+                color: ink,
+              ),
+            ),
+            subtitle: const Text(
+              'Phóng to chữ toàn ứng dụng cho bà con dễ đọc ngoài vườn',
+              style: TextStyle(fontSize: 12.5, color: muted),
+            ),
+            value: store.largeTextMode,
+            activeThumbColor: clayDeep,
+            onChanged: store.setLargeTextMode,
           ),
         ),
         const SizedBox(height: 16),
@@ -763,15 +797,15 @@ class _MenuTile extends StatelessWidget {
         child: Row(
           children: [
             Container(
-              width: 34,
-              height: 34,
+              width: 38,
+              height: 38,
               decoration: BoxDecoration(
                 color: sandTint,
-                borderRadius: BorderRadius.circular(9),
+                borderRadius: BorderRadius.circular(10),
               ),
-              child: Icon(icon, size: 17, color: clayDeep),
+              child: Icon(icon, size: 19, color: clayDeep),
             ),
-            const SizedBox(width: 11),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -779,7 +813,7 @@ class _MenuTile extends StatelessWidget {
                   Text(
                     title,
                     style: const TextStyle(
-                      fontSize: 12.5,
+                      fontSize: 14.5,
                       fontWeight: FontWeight.w600,
                       color: ink,
                     ),
@@ -787,12 +821,12 @@ class _MenuTile extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     caption,
-                    style: const TextStyle(fontSize: 10, color: muted),
+                    style: const TextStyle(fontSize: 12.5, color: muted),
                   ),
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right_rounded, size: 18, color: graphite),
+            const Icon(Icons.chevron_right_rounded, size: 20, color: graphite),
           ],
         ),
       ),

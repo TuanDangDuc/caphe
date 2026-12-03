@@ -270,7 +270,7 @@ class _WeighingFormState extends State<WeighingForm> {
                 const SizedBox(height: 4),
                 const Text(
                   'Hệ thống tra bảng Kett II và trừ tạp — không tự tính trên form.',
-                  style: TextStyle(color: muted, fontSize: 10),
+                  style: TextStyle(color: muted, fontSize: 12.5),
                 ),
                 const SizedBox(height: 12),
                 PriceBoard(
@@ -294,6 +294,7 @@ class _WeighingFormState extends State<WeighingForm> {
                     }
                   },
                   decoration: _dec('Vd: Đại lý Minh Phát'),
+                  style: const TextStyle(color: ink, fontSize: 15),
                 ),
                 if (_dealers.isNotEmpty) ...[
                   const SizedBox(height: 8),
@@ -305,7 +306,7 @@ class _WeighingFormState extends State<WeighingForm> {
                         ActionChip(
                           label: Text(
                             dealer.tenDaiLy,
-                            style: const TextStyle(fontSize: 11, color: ink),
+                            style: const TextStyle(fontSize: 13, color: ink),
                           ),
                           backgroundColor: _selectedDaiLyId == dealer.id
                               ? claySoft
@@ -315,7 +316,6 @@ class _WeighingFormState extends State<WeighingForm> {
                                 ? clay
                                 : hairline,
                           ),
-                          visualDensity: VisualDensity.compact,
                           onPressed: () {
                             setState(() {
                               _selectedDaiLyId = dealer.id;
@@ -332,6 +332,7 @@ class _WeighingFormState extends State<WeighingForm> {
                 DropdownButtonFormField<String>(
                   initialValue: loaiXuLy,
                   decoration: _dec(''),
+                  style: const TextStyle(color: ink, fontSize: 15),
                   items: loaiOptions.entries
                       .map(
                         (e) => DropdownMenuItem(value: e.key,
@@ -353,12 +354,13 @@ class _WeighingFormState extends State<WeighingForm> {
                   loaiXuLy == 'BAN_NGAY'
                       ? 'Bán ngay: Lưu phiếu xong tự cộng thẳng tiền vào doanh thu vụ, không cần qua Chốt giá.'
                       : 'Ký gửi: Ghi nhận số kg gửi tại đại lý để chờ giá lên rồi chốt ở tab Chốt giá.',
-                  style: const TextStyle(fontSize: 10.5, color: muted, height: 1.35),
+                  style: const TextStyle(fontSize: 12, color: muted, height: 1.35),
                 ),
                 const SizedBox(height: 14),
                 _label('Tổng cân (kg) *'),
                 TextField(
                   controller: tongCanController,
+                  style: const TextStyle(color: ink, fontSize: 15),
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
                   onChanged: (_) => _touch(),
@@ -370,7 +372,7 @@ class _WeighingFormState extends State<WeighingForm> {
                 const SizedBox(height: 14),
                 Container(
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   decoration: BoxDecoration(
                     color: sandTint,
                     borderRadius: BorderRadius.circular(10),
@@ -387,7 +389,7 @@ class _WeighingFormState extends State<WeighingForm> {
                           'Trừ bì vỏ bao',
                           style: TextStyle(
                             color: ink,
-                            fontSize: 12,
+                            fontSize: 13.5,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -399,7 +401,7 @@ class _WeighingFormState extends State<WeighingForm> {
                   const SizedBox(height: 8),
                   const Text(
                     'Tổng bì = số bao × khối lượng mỗi bao (kg).',
-                    style: TextStyle(fontSize: 10, color: muted, height: 1.35),
+                    style: TextStyle(fontSize: 12, color: muted, height: 1.35),
                   ),
                   const SizedBox(height: 10),
                   Row(
@@ -412,6 +414,7 @@ class _WeighingFormState extends State<WeighingForm> {
                             _label('Số bao'),
                             TextField(
                               controller: soLuongBaoController,
+                              style: const TextStyle(color: ink, fontSize: 15),
                               keyboardType: TextInputType.number,
                               onChanged: (_) => _touch(),
                               decoration: _dec('Vd: 12', suffix: 'bao'),
@@ -427,6 +430,7 @@ class _WeighingFormState extends State<WeighingForm> {
                             _label('Khối lượng vỏ/bao'),
                             TextField(
                               controller: trongLuongBaoController,
+                              style: const TextStyle(color: ink, fontSize: 15),
                               keyboardType: const TextInputType.numberWithOptions(
                                 decimal: true,
                               ),
@@ -443,7 +447,7 @@ class _WeighingFormState extends State<WeighingForm> {
                     Text(
                       'Tổng trừ bì: ${(soLuongBao * trongLuongBao).toStringAsFixed(1)} kg',
                       style: const TextStyle(
-                        fontSize: 11,
+                        fontSize: 12.5,
                         fontWeight: FontWeight.w600,
                         color: clay,
                       ),
@@ -460,6 +464,7 @@ class _WeighingFormState extends State<WeighingForm> {
                           _label('Độ ẩm (%) *'),
                           TextField(
                             controller: doAmController,
+                            style: const TextStyle(color: ink, fontSize: 15),
                             keyboardType: const TextInputType.numberWithOptions(
                               decimal: true,
                             ),
@@ -481,6 +486,7 @@ class _WeighingFormState extends State<WeighingForm> {
                           _label('Tạp chất (%)'),
                           TextField(
                             controller: doTapController,
+                            style: const TextStyle(color: ink, fontSize: 15),
                             keyboardType: const TextInputType.numberWithOptions(
                               decimal: true,
                             ),
@@ -495,7 +501,7 @@ class _WeighingFormState extends State<WeighingForm> {
                 const SizedBox(height: 10),
                 Container(
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   decoration: BoxDecoration(
                     color: sandTint,
                     borderRadius: BorderRadius.circular(10),
@@ -510,7 +516,7 @@ class _WeighingFormState extends State<WeighingForm> {
                       const Expanded(
                         child: Text(
                           'Dư dị / kg trừ thỏa thuận',
-                          style: TextStyle(fontSize: 12, color: ink),
+                          style: TextStyle(fontSize: 13.5, color: ink),
                         ),
                       ),
                     ],
@@ -520,6 +526,7 @@ class _WeighingFormState extends State<WeighingForm> {
                   const SizedBox(height: 8),
                   TextField(
                     controller: kgTruThucTeController,
+                    style: const TextStyle(color: ink, fontSize: 15),
                     keyboardType:
                         const TextInputType.numberWithOptions(decimal: true),
                     onChanged: (_) => _touch(),
@@ -534,6 +541,7 @@ class _WeighingFormState extends State<WeighingForm> {
                 ),
                 TextField(
                   controller: donGiaController,
+                  style: const TextStyle(color: ink, fontSize: 15),
                   keyboardType: TextInputType.number,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                   onChanged: (_) => _touch(),
@@ -568,6 +576,10 @@ class _WeighingFormState extends State<WeighingForm> {
                       widget.existing == null
                           ? 'Lưu phiếu cân'
                           : 'Cập nhật phiếu cân',
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                 ),
@@ -692,7 +704,7 @@ class _WeighingFormState extends State<WeighingForm> {
           text,
           style: const TextStyle(
             color: ink,
-            fontSize: 11,
+            fontSize: 13.5,
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -701,13 +713,13 @@ class _WeighingFormState extends State<WeighingForm> {
   InputDecoration _dec(String hint, {String? suffix, bool error = false}) =>
       InputDecoration(
         hintText: hint,
-        hintStyle: const TextStyle(color: muted, fontSize: 11),
+        hintStyle: const TextStyle(color: muted, fontSize: 13.5),
         suffixText: suffix,
-        suffixStyle: const TextStyle(color: muted, fontSize: 10),
+        suffixStyle: const TextStyle(color: muted, fontSize: 12.5),
         filled: true,
         fillColor: surfaceLift,
         contentPadding:
-            const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+            const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8),
           borderSide: BorderSide(color: error ? statusRed : hairline),

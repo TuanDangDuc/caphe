@@ -40,7 +40,7 @@ class _TransactionSaleHubScreenState extends State<TransactionSaleHubScreen>
 
   Widget _tabStrip() {
     return Container(
-      height: 44,
+      height: 50,
       decoration: BoxDecoration(
         color: sandTint,
         borderRadius: BorderRadius.circular(12),
@@ -57,11 +57,11 @@ class _TransactionSaleHubScreenState extends State<TransactionSaleHubScreen>
         labelColor: surfaceLift,
         unselectedLabelColor: ink,
         labelStyle: const TextStyle(
-          fontSize: 11,
+          fontSize: 13,
           fontWeight: FontWeight.w700,
         ),
         unselectedLabelStyle: const TextStyle(
-          fontSize: 11,
+          fontSize: 13,
           fontWeight: FontWeight.w600,
         ),
         labelPadding: const EdgeInsets.symmetric(horizontal: 4),

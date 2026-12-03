@@ -90,7 +90,7 @@ class _AppShellState extends State<AppShell> {
       builder: (context, constraints) {
         final wide = constraints.maxWidth >= 900;
         final pages = <Widget>[
-          HomeScreen(onOpenTab: _select),
+          HomeScreen(onOpenTab: _select, showSettingsButton: !wide),
           const GardenScreen(),
           const HarvestHubScreen(),
           const TransactionSaleHubScreen(embedded: true),
@@ -136,15 +136,20 @@ class _AppShellState extends State<AppShell> {
           body: SafeArea(bottom: false, child: content),
           floatingActionButton: index >= 3
               ? null
-              : FloatingActionButton.small(
+              : FloatingActionButton.extended(
                   onPressed: _openQuickAdd,
                   tooltip: 'Ghi nhận nhanh',
                   backgroundColor: clayDeep,
                   foregroundColor: surfaceLift,
-                  child: const Icon(Icons.add_rounded, size: 20),
+                  icon: const Icon(Icons.add_rounded, size: 22),
+                  label: const Text(
+                    'Ghi nhanh',
+                    style:
+                        TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+                  ),
                 ),
           bottomNavigationBar: _BottomBar(
-            destinations: _destinations,
+            destinations: _destinations.sublist(0, 5),
             selected: index,
             onSelect: _select,
           ),
@@ -183,7 +188,7 @@ class _BottomBar extends StatelessWidget {
       child: SafeArea(
         top: false,
         child: SizedBox(
-          height: 64,
+          height: 68,
           child: Row(
             children: [
               for (var i = 0; i < destinations.length; i++) _navItem(i),
@@ -205,19 +210,24 @@ class _BottomBar extends StatelessWidget {
           children: [
             Icon(
               active ? destination.selectedIcon : destination.icon,
-              size: 20,
+              size: 23,
               color: active ? clayDeep : muted,
             ),
             const SizedBox(height: 3),
-            Text(
-              destination.label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-                color: active ? clayDeep : muted,
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  destination.label,
+                  maxLines: 1,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                    color: active ? clayDeep : muted,
+                  ),
+                ),
               ),
             ),
           ],
@@ -301,17 +311,17 @@ class _Rail extends StatelessWidget {
                           selected == i
                               ? destinations[i].selectedIcon
                               : destinations[i].icon,
-                          size: 18,
+                          size: 20,
                           color: selected == i ? clayDeep : muted,
                         ),
                         const SizedBox(width: 11),
                         Text(
                           destinations[i].label,
                           style: TextStyle(
-                            fontSize: 12,
+                            fontSize: 13.5,
                             fontWeight: selected == i
                                 ? FontWeight.w700
-: FontWeight.w500,
+                                : FontWeight.w500,
                             color: selected == i ? clayDeep : ink,
                           ),
                         ),
@@ -328,8 +338,8 @@ class _Rail extends StatelessWidget {
               child: FilledButton.icon(
                 onPressed: onAdd,
                 icon: const Icon(Icons.add_rounded, size: 17),
-                label:
-                    const Text('Ghi nhận mới', style: TextStyle(fontSize: 12)),
+                label: const Text('Ghi nhận mới',
+                    style: TextStyle(fontSize: 13.5)),
                 style: FilledButton.styleFrom(
                   backgroundColor: clayDeep,
                   foregroundColor: surfaceLift,
@@ -487,10 +497,10 @@ class _QuickAddSheet extends StatelessWidget {
     final actions = <_QuickAction>[
       _QuickAction('Khoản chi', 'Phân bón, nhân công, vật tư',
           Icons.receipt_long_rounded, (_) => const ExpenseFormScreen()),
-      _QuickAction('Thu hoạch', 'Ghi nhận cà tươi đã hái',
+      _QuickAction('Thu hoạch', 'Ghi đầy đủ đợt hái, đơn giá và hệ số K',
           Icons.agriculture_rounded, (_) => const HarvestFormScreen()),
-      _QuickAction('Sản lượng', 'Cân, đo ẩm và nhập kho', Icons.scale_rounded,
-          (_) => const YieldScreen()),
+      _QuickAction('Sản lượng', 'Cân nhanh cà tươi và đo ẩm ngay tại vườn',
+          Icons.scale_rounded, (_) => const YieldScreen()),
     ];
     return SafeArea(
       child: Padding(
@@ -513,7 +523,7 @@ class _QuickAddSheet extends StatelessWidget {
             const Text(
               'Ghi nhận nhanh',
               style: TextStyle(
-                fontSize: 17,
+                fontSize: 18,
                 fontWeight: FontWeight.w700,
                 color: ink,
               ),
@@ -521,7 +531,7 @@ class _QuickAddSheet extends StatelessWidget {
             const SizedBox(height: 2),
             const Text(
               'Chọn việc bà con vừa làm xong trong vườn.',
-              style: TextStyle(fontSize: 11, color: muted),
+              style: TextStyle(fontSize: 13, color: muted),
             ),
             const SizedBox(height: 14),
             for (final action in actions)
@@ -534,13 +544,13 @@ class _QuickAddSheet extends StatelessWidget {
                   child: Row(
                     children: [
                       Container(
-                        width: 38,
-                        height: 38,
+                        width: 44,
+                        height: 44,
                         decoration: BoxDecoration(
-color: claySoft,
+                          color: claySoft,
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: Icon(action.icon, size: 19, color: clayDeep),
+                        child: Icon(action.icon, size: 22, color: clayDeep),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -550,7 +560,7 @@ color: claySoft,
                             Text(
                               action.label,
                               style: const TextStyle(
-                                fontSize: 13,
+                                fontSize: 15,
                                 fontWeight: FontWeight.w700,
                                 color: ink,
                               ),
@@ -559,13 +569,13 @@ color: claySoft,
                             Text(
                               action.caption,
                               style:
-                                  const TextStyle(fontSize: 10, color: muted),
+                                  const TextStyle(fontSize: 12.5, color: muted),
                             ),
                           ],
                         ),
                       ),
                       const Icon(Icons.chevron_right_rounded,
-                          size: 18, color: graphite),
+                          size: 20, color: graphite),
                     ],
                   ),
                 ),

@@ -17,9 +17,14 @@ import 'production_screen.dart';
 import 'settlement_table_screen.dart';
 
 class HomeScreen extends StatelessWidget {
-  const HomeScreen({super.key, required this.onOpenTab});
+  const HomeScreen({
+    super.key,
+    required this.onOpenTab,
+    this.showSettingsButton = true,
+  });
 
   final ValueChanged<int> onOpenTab;
+  final bool showSettingsButton;
 
   @override
   Widget build(BuildContext context) {
@@ -30,9 +35,12 @@ class HomeScreen extends StatelessWidget {
     final profit = revenue - expense;
 
     return ListView(
+      cacheExtent: 800,
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
       children: [
-        const _GreetingHeader(),
+        _GreetingHeader(
+          onOpenSettings: showSettingsButton ? () => onOpenTab(5) : null,
+        ),
         const SizedBox(height: 12),
         _SeasonHero(
           season: season,
@@ -62,7 +70,7 @@ class HomeScreen extends StatelessWidget {
                     child: Text(
                       'Tóm tắt ${season.ten}',
                       style: const TextStyle(
-                        fontSize: 13,
+                        fontSize: 15,
                         fontWeight: FontWeight.w700,
                         color: ink,
                       ),
@@ -83,7 +91,7 @@ class HomeScreen extends StatelessWidget {
                       child: Text(
                         'Lợi nhuận gộp',
                         maxLines: 1,
-                        style: TextStyle(fontSize: 12, color: muted),
+                        style: TextStyle(fontSize: 13.5, color: muted),
                       ),
                     ),
                   ),
@@ -97,7 +105,7 @@ class HomeScreen extends StatelessWidget {
                         '${profit >= 0 ? '+' : ''}${formatDong(profit)}',
                         maxLines: 1,
                         style: TextStyle(
-                          fontSize: 17,
+                          fontSize: 19,
                           fontWeight: FontWeight.w800,
                           color: profit >= 0 ? olive : statusRed,
                         ),
@@ -194,7 +202,9 @@ class HomeScreen extends StatelessWidget {
 }
 
 class _GreetingHeader extends StatelessWidget {
-  const _GreetingHeader();
+  const _GreetingHeader({this.onOpenSettings});
+
+  final VoidCallback? onOpenSettings;
 
   @override
   Widget build(BuildContext context) {
@@ -208,14 +218,14 @@ class _GreetingHeader extends StatelessWidget {
             children: [
               const Text(
                 'Xin chào,',
-                style: TextStyle(fontSize: 10.5, color: muted),
+                style: TextStyle(fontSize: 12.5, color: muted),
               ),
               Text(
                 store.farmer,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                  fontSize: 18,
+                  fontSize: 20,
                   fontWeight: FontWeight.w700,
                   color: ink,
                   letterSpacing: -0.3,
@@ -230,11 +240,60 @@ class _GreetingHeader extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             const SeasonSwitcher(),
-            const SizedBox(height: 5),
-            _SyncStatusPill(store: store),
+            const SizedBox(height: 6),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _SyncStatusPill(store: store),
+                if (onOpenSettings != null) ...[
+                  const SizedBox(width: 6),
+                  _SettingsShortcutButton(onTap: onOpenSettings!),
+                ],
+              ],
+            ),
           ],
         ),
       ],
+    );
+  }
+}
+
+class _SettingsShortcutButton extends StatelessWidget {
+  const _SettingsShortcutButton({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: surfaceLift,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: hairline),
+          ),
+          child: const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.settings_outlined, size: 16, color: clayDeep),
+              SizedBox(width: 4),
+              Text(
+                'Cài đặt',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: ink,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -294,7 +353,7 @@ class _SyncStatusPill extends StatelessWidget {
                 );
               },
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
             color: bg,
             borderRadius: BorderRadius.circular(16),
@@ -305,12 +364,12 @@ class _SyncStatusPill extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 13, color: fg),
+              Icon(icon, size: 14, color: fg),
               const SizedBox(width: 4),
               Text(
                 label,
                 style: TextStyle(
-                  fontSize: 10,
+                  fontSize: 11.5,
                   fontWeight: FontWeight.w700,
                   color: fg,
                 ),
@@ -352,35 +411,43 @@ class _SeasonHero extends StatelessWidget {
         children: [
           Row(
             children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: surfaceLift.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.circle, size: 6, color: Color(0xFFB7C68B)),
-                    const SizedBox(width: 5),
-                    Text(
-                      season.trangThai.toUpperCase(),
-                      style: const TextStyle(
-                        fontSize: 9,
-                        letterSpacing: 0.6,
-                        fontWeight: FontWeight.w700,
-                        color: surfaceLift,
+              Flexible(
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: surfaceLift.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.circle,
+                          size: 6, color: Color(0xFFB7C68B)),
+                      const SizedBox(width: 5),
+                      Flexible(
+                        child: Text(
+                          season.trangThai.toUpperCase(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 10.5,
+                            letterSpacing: 0.6,
+                            fontWeight: FontWeight.w700,
+                            color: surfaceLift,
+                          ),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-              const Spacer(),
+              const SizedBox(width: 8),
               Text(
                 formatDate(season.batDau),
                 style: TextStyle(
-                  fontSize: 10,
-                  color: surfaceLift.withValues(alpha: 0.6),
+                  fontSize: 11.5,
+                  color: surfaceLift.withValues(alpha: 0.68),
                 ),
               ),
             ],
@@ -389,7 +456,7 @@ class _SeasonHero extends StatelessWidget {
           Text(
             season.khuVuon,
             style: const TextStyle(
-              fontSize: 22,
+              fontSize: 23,
               fontWeight: FontWeight.w700,
               color: surfaceLift,
               letterSpacing: -0.4,
@@ -399,8 +466,8 @@ class _SeasonHero extends StatelessWidget {
           Text(
             '${formatDecimal(season.dienTichHa, decimals: 1)} ha · Cà phê Robusta · ${season.ten}',
             style: TextStyle(
-              fontSize: 11,
-              color: surfaceLift.withValues(alpha: 0.72),
+              fontSize: 12.5,
+              color: surfaceLift.withValues(alpha: 0.78),
             ),
           ),
           const SizedBox(height: 16),
@@ -412,18 +479,25 @@ class _SeasonHero extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontSize: 11,
+                    fontSize: 12.5,
                     fontWeight: FontWeight.w600,
                     color: surfaceLift,
                   ),
                 ),
               ),
               const SizedBox(width: 8),
-              Text(
-                'Mục tiêu ${formatKg(season.mucTieuTuoiKg)} kg',
-                style: TextStyle(
-                  fontSize: 10,
-                  color: surfaceLift.withValues(alpha: 0.65),
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    'Mục tiêu ${formatKg(season.mucTieuTuoiKg)} kg',
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: surfaceLift.withValues(alpha: 0.72),
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -433,7 +507,7 @@ class _SeasonHero extends StatelessWidget {
             borderRadius: BorderRadius.circular(4),
             child: LinearProgressIndicator(
               value: progress,
-              minHeight: 6,
+              minHeight: 7,
               backgroundColor: surfaceLift.withValues(alpha: 0.18),
               valueColor: const AlwaysStoppedAnimation(Color(0xFFD9C9A6)),
             ),
@@ -444,20 +518,25 @@ class _SeasonHero extends StatelessWidget {
               Expanded(
                 flex: 3,
                 child: SizedBox(
-                  height: 40,
+                  height: 46,
                   child: FilledButton(
                     onPressed: onHarvest,
                     style: FilledButton.styleFrom(
                       backgroundColor: surfaceLift,
                       foregroundColor: clayDeep,
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(10),
                       ),
                     ),
-                    child: const Text(
-                      'Ghi nhận thu hoạch',
-                      style: TextStyle(
-                          fontSize: 11.5, fontWeight: FontWeight.w700),
+                    child: const FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        'Ghi nhận thu hoạch',
+                        maxLines: 1,
+                        style: TextStyle(
+                            fontSize: 13.5, fontWeight: FontWeight.w700),
+                      ),
                     ),
                   ),
                 ),
@@ -466,16 +545,21 @@ class _SeasonHero extends StatelessWidget {
               Expanded(
                 flex: 2,
                 child: SizedBox(
-                  height: 40,
+                  height: 46,
                   child: TextButton(
                     onPressed: onDetail,
                     style: TextButton.styleFrom(
-                      foregroundColor: surfaceLift.withValues(alpha: 0.9),
+                      foregroundColor: surfaceLift.withValues(alpha: 0.92),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
                     ),
-                    child: const Text(
-                      'Xem chi tiết vụ',
-                      style:
-                          TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                    child: const FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        'Xem chi tiết vụ',
+                        maxLines: 1,
+                        style: TextStyle(
+                            fontSize: 12.5, fontWeight: FontWeight.w600),
+                      ),
                     ),
                   ),
                 ),
@@ -503,7 +587,7 @@ class _CompactMetric extends StatelessWidget {
           label,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 9.5, color: muted),
+          style: const TextStyle(fontSize: 11.5, color: muted),
         ),
         const SizedBox(height: 2),
         FittedBox(
@@ -513,7 +597,7 @@ class _CompactMetric extends StatelessWidget {
             value,
             maxLines: 1,
             style: const TextStyle(
-              fontSize: 12.5,
+              fontSize: 14.5,
               fontWeight: FontWeight.w700,
               color: ink,
             ),
@@ -573,46 +657,71 @@ class _QuickActions extends StatelessWidget {
       children: [
         const SectionHeader(title: 'Thao tác thường dùng'),
         SurfaceCard(
-          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 6),
-          child: Row(
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
+          child: Column(
             children: [
-              for (final action in actions)
-                Expanded(
-                  child: InkWell(
-                    onTap: action.onTap,
-                    borderRadius: BorderRadius.circular(12),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      child: Column(
-                        children: [
-                          Container(
-                            width: 38,
-                            height: 38,
-                            decoration: BoxDecoration(
-                              color: sandTint,
-                              borderRadius: BorderRadius.circular(11),
-                            ),
-                            child: Icon(action.icon, size: 18, color: clayDeep),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            action.label,
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.w600,
-                              color: ink,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
+              Row(
+                children: [
+                  for (final action in actions.take(3))
+                    Expanded(child: _QuickActionTile(action: action)),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  for (final action in actions.skip(3))
+                    Expanded(child: _QuickActionTile(action: action)),
+                  const Expanded(child: SizedBox.shrink()),
+                ],
+              ),
             ],
           ),
         ),
       ],
+    );
+  }
+}
+
+class _QuickActionTile extends StatelessWidget {
+  const _QuickActionTile({required this.action});
+
+  final _QuickEntry action;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: action.onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+        child: Column(
+          children: [
+            Container(
+              width: 46,
+              height: 46,
+              decoration: BoxDecoration(
+                color: sandTint,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(action.icon, size: 23, color: clayDeep),
+            ),
+            const SizedBox(height: 7),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                action.label,
+                maxLines: 1,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: ink,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -760,7 +869,7 @@ class _StageCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   'Giai đoạn hiện tại · ${index + 1}/${growthStages.length}',
-                  style: const TextStyle(fontSize: 10.5, color: muted),
+                  style: const TextStyle(fontSize: 12, color: muted),
                 ),
               ),
               const Icon(Icons.spa_rounded, size: 20, color: clay),
@@ -803,24 +912,24 @@ class _StageCard extends StatelessWidget {
           const SizedBox(height: 10),
           Text(
             '$index giai đoạn đã qua · Tiếp theo: ${next ?? 'Hoàn tất'}',
-            style: const TextStyle(fontSize: 10, color: muted),
+            style: const TextStyle(fontSize: 12, color: muted),
           ),
           const SizedBox(height: 12),
           SizedBox(
             width: double.infinity,
-            height: 42,
+            height: 46,
             child: OutlinedButton.icon(
               onPressed: next == null ? null : () => _advance(context, next),
               icon: Icon(
                 next == null
                     ? Icons.check_rounded
                     : Icons.arrow_forward_rounded,
-                size: 16,
+                size: 18,
               ),
               label: Text(
                 next == null ? 'Đã hoàn tất chu kỳ' : 'Chuyển sang $next',
                 style: const TextStyle(
-                  fontSize: 11.5,
+                  fontSize: 13.5,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -852,31 +961,31 @@ class _StageCard extends StatelessWidget {
                       builder: (_) => const CloseSeasonScreen(),
                     ),
                   ),
-                  icon: const Icon(Icons.lock_outline_rounded, size: 15),
+                  icon: const Icon(Icons.lock_outline_rounded, size: 17),
                   label: const Text(
                     'Khép vụ và mở vụ mới',
                     style:
-                        TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                        TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                   ),
                   style: TextButton.styleFrom(
                     foregroundColor: clay,
                     padding: EdgeInsets.zero,
-                    minimumSize: const Size(0, 32),
+                    minimumSize: const Size(0, 36),
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
                 ),
                 TextButton.icon(
                   onPressed: () => _pickStage(context),
-                  icon: const Icon(Icons.swap_horiz_rounded, size: 15),
+                  icon: const Icon(Icons.swap_horiz_rounded, size: 17),
                   label: const Text(
                     'Đổi giai đoạn',
                     style:
-                        TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                        TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                   ),
                   style: TextButton.styleFrom(
                     foregroundColor: ink,
                     padding: EdgeInsets.zero,
-                    minimumSize: const Size(0, 32),
+                    minimumSize: const Size(0, 36),
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
                 ),
@@ -987,15 +1096,15 @@ class _LinkRow extends StatelessWidget {
         child: Row(
           children: [
             Container(
-              width: 34,
-              height: 34,
+              width: 40,
+              height: 40,
               decoration: BoxDecoration(
                 color: claySoft,
-                borderRadius: BorderRadius.circular(9),
+                borderRadius: BorderRadius.circular(10),
               ),
-              child: Icon(icon, size: 17, color: clayDeep),
+              child: Icon(icon, size: 20, color: clayDeep),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1003,7 +1112,7 @@ class _LinkRow extends StatelessWidget {
                   Text(
                     title,
                     style: const TextStyle(
-                      fontSize: 12.5,
+                      fontSize: 14,
                       fontWeight: FontWeight.w700,
                       color: ink,
                     ),
@@ -1011,12 +1120,12 @@ class _LinkRow extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     caption,
-                    style: const TextStyle(fontSize: 9.5, color: muted),
+                    style: const TextStyle(fontSize: 12, color: muted),
                   ),
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right_rounded, size: 17, color: graphite),
+            const Icon(Icons.chevron_right_rounded, size: 19, color: graphite),
           ],
         ),
       ),
