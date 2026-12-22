@@ -27,3 +27,6 @@ application-local.properties
 *.log
 *.tmp
 temp.txt
+
+# linhtinh
+.gitignore
